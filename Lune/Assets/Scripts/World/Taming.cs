@@ -64,8 +64,8 @@ namespace Lune
         public bool Incubate(Person keeper)
         {
             if(!IsRealm || !IsKeeper(keeper) || keeper.hatchAt>=0 || keeper.battle>=0 || keeper.party>=0 ||
-               Data.army.supplies<6 || !Wallet(keeper).Debit(12))return false;
-            Data.army.supplies-=6;
+               ArmyStores(true)<6 || !Wallet(keeper).Debit(12))return false;
+            UseStores(true,6,false);
             keeper.hatchAt=Now+World.Hz*90;keeper.Think("早く顔が見たいな。",Now);
             Note(Fact.Tame,keeper,$"{keeper.name}が飼育場で卵を温め始めた。");
             return true;
@@ -94,6 +94,12 @@ namespace Lune
             keeper.taming=wild.id;keeper.method=method;keeper.next=Now+18*Hz;
             return true;
         }
+        bool HasSpecies(BeastKind form)
+        {
+            foreach(var beast in active)
+                if(beast.army && beast.Alive && beast.IsCreature && beast.form==form)return true;
+            return false;
+        }
         void TendBeasts()
         {
             int before=active.Count,members=0;
@@ -104,9 +110,22 @@ namespace Lune
                 if(p.army)members++;
                 if(p.hatchAt>=0 && p.hatchAt<=Now && IsKeeper(p))
                 {
-                    var b=SpawnBeast(YoungBeast(++host.eggs,0),Town.Pens,1,true);
-                    p.hatchAt=-1;b.age=0;
-                    Bond(p,b,Approach.Hatch);
+                    p.hatchAt=-1;
+                    if(Court.keeper==p.id && Court.crack>=0 && Court.crack+ShellSeconds*Hz==Now)HatchDragon(p);
+                    else
+                    {
+                        var b=SpawnBeast(YoungBeast(++host.eggs,0),Town.Pens,1,true);
+                        b.age=0;
+                        // A keeper can restore an empty habitat from a new egg.
+                        // No member is resurrected or re-labelled after joining.
+                        if(!HasSpecies(BeastKind.Dragon))
+                        {
+                            b.form=BeastKind.Dragon;b.speciesName="幼竜";b.female=true;
+                            Note(Fact.Birth,b,$"{p.name}が育てた卵から、幼竜{b.name}がかえった。",p);
+                        }
+                        else if(!HasSpecies(BeastKind.Wing)){b.form=BeastKind.Wing;b.speciesName="月羽鳥";}
+                        Bond(p,b,Approach.Hatch);
+                    }
                 }
                 if(p.taming<0)continue;
                 var target=PersonAt(p.taming);
@@ -126,14 +145,15 @@ namespace Lune
             }
             if(host.nextTraining>Now)return;
             host.nextTraining=Now+Hz*RandomInt(135,230);
-            if(members>=11)return;
+            bool needDragon=!HasSpecies(BeastKind.Dragon);
+            if(members>=11 && !needDragon || members>=15)return;
             foreach(var p in active)
             {
                 if(!IsKeeper(p)||p.manual ||p.party>=0||p.battle>=0||p.taming>=0||IsContestant(p)||p==Ruler||p.onDuty)continue;
                 int alive=0;
                 foreach(var b in active)if(b.Alive && b.raisedBy==p.id)alive++;
-                if(alive>=3 ||p.hatchAt>=0)continue;
-                Approach method=(Approach)(host.training%3);
+                if(alive>=3 && !needDragon || p.hatchAt>=0)continue;
+                Approach method=needDragon?Approach.Hatch:(Approach)(host.training%3);
                 if(method!=Approach.Hatch && NearestWild(p)==null)method=Approach.Hatch;
                 if(SeekPartner(p,method)){host.training++;break;}
             }

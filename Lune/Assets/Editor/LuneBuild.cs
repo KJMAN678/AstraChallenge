@@ -29,7 +29,7 @@ namespace Lune.Tools
             var target=NamedBuildTarget.Standalone;
             PlayerSettings.companyName="AstraChallenge";
             PlayerSettings.productName="Lune";
-            PlayerSettings.bundleVersion="0.9.5";
+            PlayerSettings.bundleVersion="0.10.0";
             PlayerSettings.SetApplicationIdentifier(target,"local.astrachallenge.lune");
             PlayerSettings.SetScriptingBackend(target,ScriptingImplementation.Mono2x);
             PlayerSettings.fullScreenMode=FullScreenMode.Windowed;

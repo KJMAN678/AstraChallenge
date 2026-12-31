@@ -13,6 +13,8 @@ static partial class Program
     {
         try
         {
+            if(args.Length>0 && args[0]=="--court-years")return CourtYears(args);
+            if(args.Length>0 && args[0]=="--courts"){CourtChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
             if(args.Length>0 && args[0]=="--spacing")return CheckStopSpacing(args);
             if(args.Length>0 && args[0]=="--ollama")return Ollama(args);
             if(args.Length>1 && args[0]=="--trace")return Trace(args);
@@ -38,6 +40,7 @@ static partial class Program
             MusicChecks();
             Army();
             Siege();
+            CourtChecks();
             ChapelChecks();
             Minds();
             RegionalChecks();

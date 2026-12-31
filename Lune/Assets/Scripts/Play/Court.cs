@@ -11,11 +11,12 @@ namespace Lune.Play
             var h=World.Data.army;
             var king=World.Ruler;
             var rank=World.Candidates(-1);
-            int number=rank.Count;
+            int number=0;
+            foreach(var resident in World.Living)if(resident.army)number++;
             var duel=h.duel>=0?World.Data.encounters[h.duel]:null;
             string coronation=duel!=null?Get(duel.left[0]).name+" と "+Get(duel.right[0]).name+" が決闘中":
                 h.contenders.Count>0?"次の決闘を準備中":"玉座は空いています";
-            Sheet("黒曜城の魔王軍",$"所属 {number}　　備蓄 {h.supplies}　　遠征 {h.attacks}回　　魔王交代 {h.crowns}回",719,562,Mark.Diamond);
+            Sheet("黒曜城の魔王軍",$"所属 {number}　　備蓄 {h.supplies}　　遠征 {h.attacks}回　　魔王交代 {h.crowns}回",806,651,Mark.Diamond);
             float x=pageX+26,y=pageY+106,w=pageW-52;
             Rect(x,y,w,76,Jade,8);
             Text(king==null?"王位のゆくえ":"魔王　"+king.name,x+19,y+6,w-174,33,18,Gold,0,1);
@@ -30,7 +31,7 @@ namespace Lune.Play
             {
                 rank.RemoveAll(id=>!World.IsContestant(Get(id)));
             }
-            float row=(pageY+pageH-107-y)/4;
+            float row=(pageY+pageH-173-y)/4;
             for(int i=0;i<Math.Min(4,rank.Count);i++)
             {
                 var p=Get(rank[i]);
@@ -45,11 +46,14 @@ namespace Lune.Play
                 Tag("追跡",x+w-98,y+2,98,row-9,Button.Find,p.id);
                 y+=row;
             }
+            CouncilNotes(true,x,pageY+pageH-160,w);
             y=pageY+pageH-72;
-            Tag("黒曜城へ",x,y,144,43,Button.Visit,3);
-            Tag("決闘場へ",x+154,y,144,43,Button.OpenDuel);
-            Tag("相棒の世話",x+308,y,144,43,Button.Keepers,-1);
-            Tag("世界年表",x+w-150,y,150,43,Button.Records);
+            float bw=(w-36)/5;
+            Tag("黒曜城へ",x,y,bw,43,Button.Visit,3);
+            Tag("軍議卓へ",x+bw+9,y,bw,43,Button.Visit,18);
+            Tag("決闘場へ",x+(bw+9)*2,y,bw,43,Button.OpenDuel);
+            Tag("相棒の世話",x+(bw+9)*3,y,bw,43,Button.Keepers,-1);
+            Tag("世界年表",x+w-bw,y,bw,43,Button.Records);
         }
         readonly List<Person> trainers=new List<Person>(),companions=new List<Person>();
         void OpenKeeper(int id)

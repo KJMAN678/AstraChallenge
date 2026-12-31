@@ -7,7 +7,7 @@ using System.Text.Json;
 static partial class Program
 {
     // Test both a successful defence and a successful raid under the same rule set.
-    const int DefeatSeed=91628;
+    const int DefeatSeed=91652;
     static void Siege()
     {
         var w=new World(Scenario.Kingdom);var ruler=w.Ruler;var army=w.Data.army;

@@ -30,7 +30,7 @@ namespace Lune
         {
             int n=0;
             foreach(var child in Data.people)
-                if(child.mother==p.id || child.father==p.id)n++;
+                if(child.ChildOf(p.id))n++;
             return n;
         }
         void GeneticTraits(Person baby,Person a,Person b)
@@ -68,8 +68,14 @@ namespace Lune
             var child=AddResident(HouseholdName(Count,father),0,preferred,Choose(2)==0?mother.species:father.species,
                 Choose(2)==0,mother.home,0,0,Dream.Family,mother.id);
             child.mother=mother.id;child.father=father.id;child.guardian=mother.id;
+            child.royal=mother.royal || father.royal;
             child.born=Now;child.nextBirthday=Now+YearTicks;child.army=mother.army && father.army;
             child.spouse=-1;child.levels=new int[8];child.apprentice=true;child.inside=Wallet(mother).house;
+            if(IsRealm && King!=null && AtPalace(mother) && King.family==child.family)
+            {
+                MoveToCourt(King);
+                child.pos=mother.pos;child.Stay();child.inside=mother.inside;
+            }
             GeneticTraits(child,mother,father);
             Link(child,mother,92);Link(child,father,88);
             var entry=Note(Fact.Birth,child,$"{mother.name}と{father.name}に{child.name}が生まれた。",mother);
@@ -103,7 +109,7 @@ namespace Lune
         partial void KingdomDay();
         public Profession FirstJob(Person p)
         {
-            var parent=PersonAt(p.mother)??PersonAt(p.father);
+            var parent=p.Adopted?PersonAt(p.adoptiveParents[0]):PersonAt(p.mother)??PersonAt(p.father);
             Profession inherited=parent?.job??p.job;
             if(p.dream==Dream.Trade)return Profession.Merchant;
             if(p.dream==Dream.Read||p.talent==Talent.Spark)return Profession.Mage;
@@ -116,9 +122,14 @@ namespace Lune
         {
             if(p.age>=p.longevity && p.battle<0 && p.party<0)
             {
+                if(p==King)WelcomeHeir(p);
                 Die(p,Cause.Age);Data.naturalDeaths++;return;
             }
-            if(p.IsCreature)return;
+            if(p.IsCreature)
+            {
+                if(p.form==BeastKind.Dragon && p.age>=3)p.speciesName="琥珀竜";
+                return;
+            }
             if(p.age==6)
             {
                 p.guardian=-1;p.nursery=false;p.speed=1.08f+p.diligence*.33f;SetAct(p,Intent.Rest,1);

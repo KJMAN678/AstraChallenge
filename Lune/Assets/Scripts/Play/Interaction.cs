@@ -8,9 +8,9 @@ namespace Lune.Play
 {
     public sealed partial class Game
     {
-        enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions, Music }
+        enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions, Music, Royal, Strategy }
         enum Button { None, Close, Follow, Star, Control, Give, Choose, Inspect, Records, Centre, Speed, Residents,
-                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion, Sound, Volume, Mute, Listen, StopListening }
+                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion, Sound, Volume, Mute, Listen, StopListening, Royal, SelectUnit, MarkSite, Supply, Directives, Command, MoreUnits, MoreRoyals }
         struct Hotspot
         {
             public float x,y,w,h;
@@ -91,6 +91,11 @@ namespace Lune.Play
         V FollowPoint(Person p)
         {
             if(p.act==Intent.Perform && p.job==Profession.Bard)return Indoors.Root(p)+Y(1.66f*p.Stature);
+            if(p.act==Intent.Council && !p.Walking && p.Reached && Camera.height>=3.8f)
+            {
+                var table=(p.army?CastlePlan.Black:CastlePlan.Royal).table;
+                return V.Lerp(Aim(p),P(table,1.05f),.76f);
+            }
             int post=Town.Practising(p);
             if(post>=0)return P(p.pos*.57f+Town.StrawPost(post)*.43f,1.419f*p.Stature);
             return Aim(p);
@@ -172,6 +177,7 @@ namespace Lune.Play
                 case 'g':if(selected<0)Select(0);Show(Page.Purse);break;
                 case 'b':if(World.Towns.Count>1)Show(Page.Provinces);break;
                 case 'l':Show(Page.Dreams);break;
+                case 'r':if(World.IsRealm)Show(Page.Royal);break;
                 case 'k':if(World.IsRealm)Show(Page.Army);break;
                 case 't':if(World.IsRealm)OpenKeeper(selected);break;
                 case 'i':if(selected<0)Select(0);Show(Page.Details);break;
@@ -189,7 +195,7 @@ namespace Lune.Play
         }
         void MoveCamera(V at)
         {
-            Camera.focus=P(Math.Clamp(at.X,-30,54),Math.Clamp(at.Y,0,2),Math.Clamp(at.Z,-27,37));
+            Camera.focus=P(Math.Clamp(at.X,-32,58),Math.Clamp(at.Y,0,2),Math.Clamp(at.Z,-27,37));
         }
         Spot Ground(float x,float y)
         {
@@ -201,6 +207,7 @@ namespace Lune.Play
         partial void React(int kind,float x,float y,float delta,int key)
         {
             if(kind==5){Key(key);return;}
+            if(kind==3 || kind==4 || kind==0 && down)followHeir=false;
             if(kind==6){Save(Archive.Auto,true);return;}
             mx=x;my=y;
             if(slidingVolume)
@@ -257,6 +264,7 @@ namespace Lune.Play
             {
                 down=false;
                 if(dragging){dragging=false;return;}
+                if(TableClicked(x,y))return;
                 int who=Pick(x,y);
                 if(World.RescuePending(Get(who))){Select(who);Show(Page.Chapel);return;}
                 if(World.Data.controlled>=0)
@@ -278,6 +286,10 @@ namespace Lune.Play
             switch(button)
             {
                 case Button.Close:Close();break;
+                case Button.Royal:Show(Page.Royal);break;
+                case Button.MoreRoyals:offset=Math.Max(0,offset+value);break;
+                case Button.SelectUnit:case Button.MarkSite:case Button.Supply:case Button.Directives:
+                case Button.Command:case Button.MoreUnits:CouncilInput(button,value);break;
                 case Button.Sound:Show(Page.Music);break;
                 case Button.Volume:slidingVolume=true;ChangeLevel(mx);break;
                 case Button.Mute:SoundSwitch();break;
@@ -300,7 +312,7 @@ namespace Lune.Play
                     break;
                 case Button.Control:
                     if(World.Data.controlled==selected){World.Release();Close();Message("本人の判断に任せました");}
-                    else if(World.Possess(selected)){Focus(selected);if(p.battle<0)Message("左クリックで行き先を指定   /   Esc で憑依を解除");}
+                    else if(World.Possess(selected)){Focus(selected);if(p.battle<0)Message(World.MayCommand(p)?"城の軍議卓をクリックして指示を出せます":"左クリックで行き先を指定   /   Esc で憑依を解除");}
                     else {Close();Message("今は憑依できません");}
                     break;
                 case Button.Give:Show(Page.Goals);break;
@@ -400,10 +412,19 @@ namespace Lune.Play
                 case "jobs":Select(0);Show(Page.Jobs);break;
                 case "ai":Show(Page.Dreams);break;
                 case "court":Show(Page.Army);break;
+                case "royals":Show(Page.Royal);break;
+                case "strategy":
+                    var lord=camera=="warchamber"?World.Ruler:World.King;
+                    if(lord!=null && World.Possess(lord.id)){Select(lord.id);OpenCouncil();}
+                    break;
                 case "tamer":OpenKeeper(11);break;
                 case "history":ReadEntry(World.Data.eventCount);break;
                 case "ties":Select(World.Count>7?7:0);Show(Page.Relations);break;
                 case "tree":Select(World.Count>9?7:0);Show(Page.Household);break;
+                case "adoption":
+                    var entry=World.Data.journal.FindLast(e=>e.fact==Fact.Adoption);
+                    if(entry!=null){Select(entry.other);Show(Page.Household);}
+                    break;
                 case "map":Show(Page.Map);break;
                 case "regions":Show(Page.Provinces);break;
                 case "freight":Show(Page.Freight);break;

@@ -40,6 +40,10 @@ namespace Lune
             if(leader==null||leader.party>=0||leader.battle>=0||!leader.CanFight)return null;
             if(job!=Mission.Raid && !Adventurer(leader))return null;
             if(job==Mission.Raid && !leader.army)return null;
+            return FormCompany(leader,job);
+        }
+        Company FormCompany(Person leader,Mission job)
+        {
             int slot=Data.companies.FindIndex(x=>x.stage==Journey.Complete||x.stage==Journey.Lost);
             var party=new Company {id=slot>=0?slot:Data.companies.Count,leader=leader.id,mission=job,
                  started=Now,due=Now+310*Hz,stage=Journey.Assemble};
@@ -245,6 +249,7 @@ namespace Lune
                 if(raiding?c.waypoint>=5:c.waypoint<0){Disband(c);return;}
                 c.waypoint+=raiding?1:-1;MoveParty(c);return;
             }
+            if(IsRealm && MeetPatrol(c,raiding))return;
             bool handled=false;
             if(raiding)
             {
@@ -275,7 +280,18 @@ namespace Lune
         void ContinueTrip(Company group,bool won,bool fled)
         {
             if(group==null || group.stage!=Journey.Engage)return;
-            if(group.mission==Mission.Raid)RaidEnd(group,won && !fled);
+            if(group.mission==Mission.Raid)
+            {
+                if(group.waypoint>=0 && won && !fled)
+                {
+                    group.stage=Journey.Going;group.waypoint--;MoveParty(group);return;
+                }
+                RaidEnd(group,won && !fled);
+            }
+            else if(group.royalOrder)
+            {
+                if(won && !fled)Court.royal.victories++;else Court.royal.setbacks++;
+            }
             if(!won&&!fled){Disband(group,true);return;}
             if(won && !fled)group.spoils+=9;
             if(fled || group.mission==Mission.Raid || group.waypoint>=EndPoint(group))

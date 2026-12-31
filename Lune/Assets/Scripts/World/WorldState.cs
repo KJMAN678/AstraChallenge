@@ -3,12 +3,12 @@ using System.Collections.Generic;
 
 namespace Lune
 {
-    public enum Scenario { Morning, Errand, LowFunds, SoldOut, Village, Expedition, Kingdom, Succession, Provinces, Continent, Hearth, Chapel, Juggling, Sparring }
+    public enum Scenario { Morning, Errand, LowFunds, SoldOut, Village, Expedition, Kingdom, Succession, Provinces, Continent, Hearth, Chapel, Juggling, Sparring, Council, Hatchling, Legacy }
     public enum Profession { Warrior, Merchant, Mage, Priest, Guard, Tamer, Bard, Smith }
     public enum Species { Human, Elf, Dwarf, Beastfolk, Demon, Monster, Wildlife }
-    public enum Intent { Rest, Tend, SeekSword, Pay, Fit, Meet, Invite, Join, Depart, Travel, Wait, Budget, NoStock, Read, Break, Return, Explore, Manual, Work, Eat, Sleep, Social, Bath, Toilet, Play, Affection, Home, Camp, Battle, Fallen, Dead, Rescue, Guard, Visit, Shop, Forge, Study, Perform, Patrol, Pray, Train, Care, Fetch, Cook, Change, Harvest, Hunt, Revive, Follow, March, Rebuild, Mourn, Duel }
+    public enum Intent { Rest, Tend, SeekSword, Pay, Fit, Meet, Invite, Join, Depart, Travel, Wait, Budget, NoStock, Read, Break, Return, Explore, Manual, Work, Eat, Sleep, Social, Bath, Toilet, Play, Affection, Home, Camp, Battle, Fallen, Dead, Rescue, Guard, Visit, Shop, Forge, Study, Perform, Patrol, Pray, Train, Care, Fetch, Cook, Change, Harvest, Hunt, Revive, Follow, March, Rebuild, Mourn, Duel, Council, Nest, Audience, Mess, Watch }
     public enum Dream { Adventure, Read, Trade, Protect, Friends, Family, Mastery, Ruler, Roam, DefeatKing }
-    public enum Fact { Arrival, Closed, Expensive, Empty, Sale, Gear, Friend, Departure, Crossing, Journey, Return, Meal, Change, Goal, Rest, Work, Word, Clash, Rescue, Loss, Revive, Marriage, Birth, Crown, Raid, Tame, Building, Duty, Aid, Move, Supply, Quest, Skill, Parent, Love, Save, Storm }
+    public enum Fact { Arrival, Closed, Expensive, Empty, Sale, Gear, Friend, Departure, Crossing, Journey, Return, Meal, Change, Goal, Rest, Work, Word, Clash, Rescue, Loss, Revive, Marriage, Birth, Crown, Raid, Tame, Building, Duty, Aid, Move, Supply, Quest, Skill, Parent, Love, Save, Storm, Adoption }
     public enum Order { Auto, Attack, Defend, Retreat }
 
     public static class Terms

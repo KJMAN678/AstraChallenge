@@ -13,7 +13,7 @@ namespace Lune
             if(EligiblePath(p,first))return first;
             // Keep the wish to open a shop. In the meantime take a single attainable job.
             if(first==Profession.Merchant)p.shopAmbition=true;
-            var parent=PersonAt(p.father);
+            var parent=PersonAt(p.Adopted?p.adoptiveParents[0]:p.father);
             if(parent!=null && EligiblePath(p,parent.job))return parent.job;
             if(p.RecallsRescue())return Profession.Priest;
             if(p.intellect>=9)return Profession.Mage;
@@ -33,7 +33,8 @@ namespace Lune
         {
             if(!p.leavingHome || p.army || !p.CanWork || p.manual || p.party>=0 || p.battle>=0)return;
             var family=Wallet(p);
-            if(p.spouse>=0 || p.age>=26 || p.family!=PersonAt(p.mother)?.family && p.family!=PersonAt(p.father)?.family)
+            if(p.spouse>=0 || p.age>=26 || p.family!=PersonAt(p.mother)?.family && p.family!=PersonAt(p.father)?.family &&
+               (!p.Adopted || !Array.Exists(p.adoptiveParents,id=>PersonAt(id)?.family==p.family)))
             {
                 p.leavingHome=false;return;
             }

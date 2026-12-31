@@ -126,7 +126,9 @@ namespace Lune
             new House("楡の長屋",18.41f,-5.32f,3.45f,3.25f,3.54f,3),
         };
         // Footprints include a traveller's radius. The bridge is the only outdoor crossing.
-        static readonly int houseStart, yardStart;
+        static readonly int houseStart, yardStart, courtStart;
+        const ulong ClosedGates=1UL<<63;
+        internal static ulong GateMask(bool open)=>open?0:ClosedGates;
         static readonly List<Footprint> blocks=new List<Footprint>();
         static readonly List<Spot> corners=new List<Spot>();
         static readonly List<List<int>> visibility=new List<List<int>>();
@@ -154,19 +156,22 @@ namespace Lune
             var rack=BladeRack;
             blocks.Add(new Footprint(rack.x-1.31f,rack.x+1.31f,rack.z-.46f,rack.z+.46f));
             EastPass();
+            courtStart=blocks.Count;
+            blocks.Add(CastlePlan.Royal.bounds);
+            blocks.Add(CastlePlan.Black.bounds);
             foreach(var b in blocks)
             {
                 foreach(float x in new[]{b.x0-.07f,b.x1+.07f})
                 foreach(float z in new[]{b.z0-.07f,b.z1+.07f})
                 {
                     var p=new Spot(x,z);
-                    if(Walkable(p))corners.Add(p);
+                    if(StreetWalkable(p,0))corners.Add(p);
                 }
             }
             for(int i=0;i<corners.Count;i++)
             {
                 visibility.Add(new List<int>());
-                for(int j=0;j<i;j++) if(Clear(corners[i],corners[j]))
+                for(int j=0;j<i;j++) if(StreetClear(corners[i],corners[j],0))
                 {
                     visibility[i].Add(j); visibility[j].Add(i);
                 }
@@ -179,7 +184,21 @@ namespace Lune
             if(t<=0 || t>=1 || Math.Abs(p.z-BridgeZ)>BridgeHalf+.26f)return 0;
             return 4*t*(1-t)*.56f;
         }
+        public static CastlePlan CourtAt(Spot p,ulong ruins=0)
+        {
+            if(p.z<8.68f || (ruins&ClosedGates)!=0)return null;
+            var plan=p.x<0?CastlePlan.Royal:CastlePlan.Black;
+            if(!plan.dark && (ruins&(1UL<<(int)Place.Castle))!=0)return null;
+            if(plan.bounds.Contains(p) || p.z>plan.gate.z+.00001f && p.z<plan.bounds.z0 &&
+                Math.Abs(p.x-plan.gate.x)<.93f)return plan;
+            return null;
+        }
         public static bool Walkable(Spot p,ulong ruins=0)
+        {
+            var area=CourtAt(p,ruins);
+            return area!=null?area.Free(p):StreetWalkable(p,ruins);
+        }
+        static bool StreetWalkable(Spot p,ulong ruins)
         {
             if(!Outdoor.Contains(p))return false;
             for(int i=0;i<blocks.Count;i++)
@@ -187,8 +206,19 @@ namespace Lune
             return true;
         }
         static bool Cleared(int i,ulong ruins)=>ruins!=0 && ((uint)(i-houseStart)<(uint)Houses.Length && (ruins & 1UL<<(i-houseStart))!=0 ||
-            i>=4 && i<=6 && (ruins & 1UL<<(int)Place.Weapon)!=0);
+            i>=4 && i<=6 && (ruins & 1UL<<(int)Place.Weapon)!=0 ||
+            i>=courtStart && ((ruins&ClosedGates)!=0 || i==courtStart && (ruins&1UL<<(int)Place.Castle)!=0));
         public static bool Clear(Spot a,Spot b,ulong ruins=0)
+        {
+            if(a.z>=8.68f || b.z>=8.68f)
+            {
+                var first=CourtAt(a,ruins);var last=CourtAt(b,ruins);
+                var area=first??last;
+                if(area!=null)return (first==last || (first==null?a:b).Distance(area.gate)<.001f) && area.Line(a,b);
+            }
+            return StreetClear(a,b,ruins);
+        }
+        static bool StreetClear(Spot a,Spot b,ulong ruins)
         {
             for(int i=0;i<blocks.Count;i++)
                 if(blocks[i].Intersects(a,b) && !Cleared(i,ruins))return false;
@@ -210,14 +240,30 @@ namespace Lune
         {
             path.Clear();
             if(!Walkable(a,ruins)||!Walkable(b,ruins))return false;
-            if(Clear(a,b,ruins)){path.Add(b);return true;}
+            var first=CourtAt(a,ruins);var last=CourtAt(b,ruins);
+            if(first!=null && first==last)return first.Join(a,b,path);
+            if(first==null && last==null)return StreetRoute(a,b,path,ruins);
+            if(first!=null && !first.Join(a,first.gate,path))return false;
+            var from=first?.gate??a;var to=last?.gate??b;
+            if(from.Distance(to)>.0001f)
+            {
+                var street=new List<Spot>();
+                if(!StreetRoute(from,to,street,ruins)){path.Clear();return false;}
+                path.AddRange(street);
+            }
+            if(last!=null && !last.Join(last.gate,b,path)){path.Clear();return false;}
+            return true;
+        }
+        static bool StreetRoute(Spot a,Spot b,List<Spot> path,ulong ruins)
+        {
+            if(StreetClear(a,b,ruins)){path.Add(b);return true;}
             int n=corners.Count;
             var distances=new float[n];
             var previous=new int[n];
             var closed=new bool[n];
             for(int i=0;i<n;i++)
             {
-                distances[i]=Clear(a,corners[i],ruins)?a.Distance(corners[i]):float.PositiveInfinity;
+                distances[i]=StreetClear(a,corners[i],ruins)?a.Distance(corners[i]):float.PositiveInfinity;
                 previous[i]=-1;
             }
             while(true)
@@ -230,7 +276,7 @@ namespace Lune
                 }
                 if(at<0)return false;
                 Spot here=corners[at];
-                if(Clear(here,b,ruins))
+                if(StreetClear(here,b,ruins))
                 {
                     path.Add(b);
                     for(int i=at;i!=-1;i=previous[i])path.Add(corners[i]);

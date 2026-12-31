@@ -19,6 +19,7 @@ namespace Lune
             copy.companies=companies.ConvertAll(c=>c.CopyForSave());
             copy.encounters=encounters.ConvertAll(e=>e.CopyForSave());
             copy.army=army.CopyForSave();
+            copy.court=court.CopyForSave();
             copy.rules=rules.CopyForSave();
             copy.works=works.ConvertAll(s=>s.CopyForSave());
             copy.deliberating=deliberating.ConvertAll(t=>t.CopyForSave());
@@ -33,6 +34,7 @@ namespace Lune
             copy.levels=(int[])levels.Clone();
             copy.experience=(int[])experience.Clone();
             copy.traits=(int[])traits.Clone();
+            copy.adoptiveParents=(int[])adoptiveParents.Clone();
             copy.path=new List<Spot>(path);
             copy.approach=new List<Spot>(approach);
             copy.ties=ties.ConvertAll(r=>r.CopyForSave());

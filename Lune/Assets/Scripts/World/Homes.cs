@@ -41,7 +41,7 @@ namespace Lune
         bool HasDependents(Person p)
         {
             foreach(var child in active)
-                if(child.Alive && child.Child && child.family==p.family && (child.father==p.id || child.mother==p.id))
+                if(child.Alive && child.Child && child.family==p.family && child.ChildOf(p.id))
                     return true;
             return false;
         }
@@ -52,7 +52,7 @@ namespace Lune
             // Minor children stay with their surviving parent if the two households merge.
             foreach(var child in active)
             {
-                if(!child.Alive || !child.Child || child.family!=old.id || child.father!=p.id && child.mother!=p.id)continue;
+                if(!child.Alive || !child.Child || child.family!=old.id || !child.ChildOf(p.id))continue;
                 child.family=shared.id;child.home=head.home;
                 if(child.Infant && !child.nursery)child.guardian=p.id;
             }
@@ -108,6 +108,7 @@ namespace Lune
             }
             else if(Wallet(a).housing==Housing.Own || Wallet(a).gold>=Wallet(b).gold)JoinHome(b,a);
             else JoinHome(a,b);
+            if((a==King || b==King) && Available((int)Place.Castle))MoveToCourt(King);
             Data.unions++;a.spouse=b.id;b.spouse=a.id;a.marriedAt=b.marriedAt=Now;
             var evt=Note(Fact.Marriage,a,$"{a.name}と{b.name}が結婚した。",b);
             a.Remember(b.id,MemoryKind.Married,evt.id,Now);b.Remember(a.id,MemoryKind.Married,evt.id,Now);
@@ -160,6 +161,26 @@ namespace Lune
         {
             // Nearby children use the same walkable paths and footfalls as adults.
             // Replan on a moving target only after a material change in position.
+            if(adult.act==Intent.Sleep && AtPalace(child) && child.family==adult.family &&
+               Town.CourtAt(adult.pos,PassableSites)==CastlePlan.Royal && CastlePlan.Royal.Free(child.home))
+            {
+                child.inside=-1;
+                if(child.pos.Distance(child.home)<.1f)
+                {
+                    if(child.act!=Intent.Sleep)
+                    {
+                        SetAct(child,Intent.Sleep,1);child.sleeps++;
+                        child.tired=.03f;child.Face(child.pos+new Spot(0,-1));
+                    }
+                }
+                else if(child.Reached || child.target.Distance(child.home)>.1f)
+                {
+                    child.speed=1.15f;child.startWalking=Now;
+                    child.MoveTo(child.home,PassableSites);
+                }
+                return;
+            }
+            child.act=Intent.Care;
             var next=adult.inside>=0?adult.pos:Town.Nearest(adult.pos+new Spot(child.id%2==0?.48f:-.48f,-.37f),.85f,PassableSites);
             if(!Town.Walkable(next,PassableSites))next=adult.pos;
             child.inside=-1;
@@ -198,12 +219,14 @@ namespace Lune
             }
             else if(!p.nursery)
             {
-                if(!DropOff(PersonAt(p.mother),p) && !DropOff(PersonAt(p.father),p))
+                if(!DropOff(PersonAt(p.mother),p) && !DropOff(PersonAt(p.father),p) &&
+                   (!p.Adopted || !Array.Exists(p.adoptiveParents,id=>DropOff(PersonAt(id),p))))
                 {
                     p.guardian=-1;p.pos=p.home;p.Stay();p.inside=Wallet(p).house;
                 }
             }
-            p.act=Intent.Care;p.lastDecision=Now;
+            if(p.act!=Intent.Sleep || adult?.act!=Intent.Sleep)p.act=Intent.Care;
+            p.lastDecision=Now;
             if(p.hunger>.6f){p.meals++;p.hunger=.05f;}
             if(p.tired>.72f){p.sleeps++;p.tired=0;}
             if(p.bored>.66f){p.playTimes++;p.bored=0;}

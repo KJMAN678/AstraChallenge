@@ -14,15 +14,16 @@ namespace Lune.Art
             Clay=0xbd5c34, Brick=0x95432c, Oxblood=0x922927, Ivory=0xffe6b1, Shadow=0x33292b;
         readonly Seed r;
         public readonly int Region;
+        public readonly bool HasCourts;
         readonly Landmark identity;
         readonly Palette palette;
         Geo terrain, leaves, glow, water, streams, detail;
         public readonly List<Piece> masks=new List<Piece>();
         readonly List<Piece> glints=new List<Piece>();
         Piece rack, bell, awning;
-        public Village(int region=0)
+        public Village(int region=0,bool courts=false)
         {
-            Region=region;identity=World.Signature(region);
+            Region=region;HasCourts=courts && region==0;identity=World.Signature(region);
             r=new Seed(37373+region*44711);palette=new Palette(region);
             terrain=Add("Riverside").mesh;
             leaves=Add("Leaves",Surface.Canopy).mesh;
@@ -44,6 +45,7 @@ namespace Lune.Art
             BuildExtension();
             FurnishDistrict();
             FurnishLofts();
+            if(HasCourts)BuildCourts();
         }
 
         public void Update(World world,float seconds,Lens lens,Spot? tracked,float fraction=0)
@@ -83,6 +85,7 @@ namespace Lune.Art
                 loftWindows[site].visible=masks[site].visible && world.HasLoft(site);
             if(forgeEmbers!=null)forgeEmbers.visible=masks[(int)Place.Forge].visible;
             UpdateLandmarks(world,seconds);
+            if(HasCourts)RevealCourts(world,lens,tracked,fraction);
         }
         void ShadowRing(V p,float x,float z)
         {

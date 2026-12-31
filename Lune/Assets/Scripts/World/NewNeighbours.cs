@@ -32,13 +32,24 @@ namespace Lune
             var n=PersonAt(b.mother);var g=PersonAt(b.father);
             if(Relative(m,b)||Relative(f,b)||Relative(a,n)||Relative(a,g)||
                Relative(m,n)||Relative(m,g)||Relative(f,n)||Relative(f,g))return true;
+            foreach(int id in a.adoptiveParents)
+            {
+                var parent=PersonAt(id);
+                if(Relative(parent,b) || Relative(parent,n) || Relative(parent,g))return true;
+                foreach(int other in b.adoptiveParents)if(Relative(parent,PersonAt(other)))return true;
+            }
+            foreach(int id in b.adoptiveParents)
+            {
+                var parent=PersonAt(id);
+                if(Relative(a,parent) || Relative(m,parent) || Relative(f,parent))return true;
+            }
             return DescendsFrom(a,b) || DescendsFrom(b,a);
         }
         readonly System.Collections.Generic.Stack<int> lineage=new System.Collections.Generic.Stack<int>();
         readonly System.Collections.Generic.HashSet<int> visitedKin=new System.Collections.Generic.HashSet<int>();
         bool DescendsFrom(Person child,Person ancestor)
         {
-            if(child.mother<0 && child.father<0)return false;
+            if(child.mother<0 && child.father<0 && !child.Adopted)return false;
             lineage.Clear();visitedKin.Clear();lineage.Push(child.id);
             while(lineage.Count>0)
             {
@@ -49,6 +60,7 @@ namespace Lune
                 if(member==null)continue;
                 if(member.mother>=0)lineage.Push(member.mother);
                 if(member.father>=0)lineage.Push(member.father);
+                if(member.Adopted)foreach(int parent in member.adoptiveParents)lineage.Push(parent);
             }
             return false;
         }

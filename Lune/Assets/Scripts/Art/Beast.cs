@@ -105,17 +105,16 @@ namespace Lune.Art
         public override void Pose(World world,float dt,float fraction=0)
         {
             float sec=(world.Now+fraction)/World.Hz;
-            float delta=(p.heading-yaw)%360;
+            float delta=(p.Facing-yaw)%360;
             if(delta>180)delta-=360;if(delta<-180)delta+=360;
             yaw+=delta*(1-(float)Math.Exp(-dt*17));
-            walk+=((p.moving?1:0)-walk)*(1-(float)Math.Exp(-dt*13));
-            float cycle=(p.distance+(p.moving?p.speed*fraction/World.Hz:0))/(.87f*scale);
+            walk+=((p.Walking?1:0)-walk)*(1-(float)Math.Exp(-dt*13));
+            float cycle=(p.WalkDistance+p.Velocity.Length*fraction/World.Hz)/(.87f*scale);
             float phase=cycle*Tau;
             float hit=CombatMotion.Pulse(p,world.Now+fraction);
             float down=p.act==Intent.Fallen||p.act==Intent.Camp?.346f:0;
             float h=.623f-.026f*Cos(phase*2)*walk+.011f*Sin(sec*2.4f)-down;
-            V root=Indoors.Root(p);
-            if(p.moving&&!p.Reached)root+=P((p.path[p.waypoint]-p.pos).Unit)*(fraction*p.speed/World.Hz);
+            V root=Indoors.Root(p)+P(p.Velocity)*(fraction/World.Hz);
             Q rot=Rotation(yaw);
             trunk.position=root+V.Transform(P(0,h,.279f*hit)*scale,rot);trunk.scale=scale;
             trunk.rotation=rot*Rotation(0,-8*hit+2.4f*Sin(phase*2)*walk,2*Sin(phase)*walk);

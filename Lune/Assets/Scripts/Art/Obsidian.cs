@@ -12,11 +12,12 @@ namespace Lune.Art
             var g=Add("Court of basalt").mesh;
             if(Region>0){Waystation(g);return;}
             var c=new Heraldry(true);
-            Keep(g,P(49.36f,0,10.42f),10.27f,2.66f,5.5f,true);
+            var gate=HasCourts?(obsidianGate=Add("Black gatehouse",Surface.House)).mesh:g;
+            Keep(gate,P(49.36f,0,10.42f),10.27f,2.66f,5.5f,true);
             foreach(var sign in new[]{-1,1})
             {
                 float xx=49.3f+sign*5.7f;
-                Turret(g,P(xx,0,7.22f),1.056f,6.75f,c,true,true);
+                Turret(gate,P(xx,0,7.22f),1.056f,6.75f,c,true,true);
                 for(int i=0;i<13;i++)
                 {
                     V curb=P(xx,-.05f,5.58f-i*.563f);
@@ -102,20 +103,20 @@ namespace Lune.Art
             }
             for(int i=0;i<51;i++)
             {
-                V v=P(r.Range(58.78f,73),-.35f,r.Range(-8.37f,25.47f));
+                V v=P(r.Range(HasCourts?60.8f:58.78f,73),-.35f,r.Range(-8.37f,25.47f));
                 float top=r.Range(3.5f,9);
                 g.Pole(v,v+P(1.54f,top,0),r.Range(1.61f,3.9f),.14f,r.Tone(0x595364,.29f),6);
                 if(i%5==0)g.Pole(v+P(1.28f,top*.71f,0),v+P(1.65f,top+.25f,0),.98f,.038f,0xcad1d9,6);
             }
             for(int i=0;i<68;i++)
             {
-                float x=r.Range(39.9f,60.52f),z=i%2==0?r.Range(12.09f,17.31f):r.Range(-13.27f,-8.76f);
+                float x=r.Range(39.9f,60.52f),z=i%2==0?(HasCourts?r.Range(33.4f,38.71f):r.Range(12.09f,17.31f)):r.Range(-13.27f,-8.76f);
                 if(i%4<2)PineTree(P(x,-.056f,z),r.Range(.77f,1.65f));
                 else g.Ball(P(x,-.08f,z),r.Range(.59f,1.52f),r.Range(.74f,3.43f),1.27f,r.Tone(c.edge,.184f),7,3);
             }
             for(int j=0;j<26;j++)
             {
-                float x=r.Range(55.74f,58.9f),z=r.Range(-9.3f,11.75f);
+                float x=r.Range(HasCourts?58.67f:55.74f,HasCourts?60f:58.9f),z=r.Range(-9.3f,11.75f);
                 if(j%3==0)PineTree(P(x,-.045f,z),r.Range(.74f,1.21f));
                 else Bush(P(x,-.069f,z),r.Range(.39f,.82f));
             }

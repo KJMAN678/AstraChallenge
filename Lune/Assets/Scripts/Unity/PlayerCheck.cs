@@ -346,6 +346,69 @@ namespace Lune.Player
                        "foreground roof cutaway");
                 Debug.Log("LUNE_SPARRING OK menu, loan label, two impacts, mid-stroke save, replay, return and yard map");
                 CheckStops(g);
+                Key('n');Tap("王女と軍議卓");Tap("新しく始める");
+                Frame(3.85);
+                Expect(g.World.King!=null && g.World.Court.royal.Active && Visible("Council · map pointer")==1,
+                    "king, apprentice and officer");
+                Expect(g.Save(Archive.Quick,true),"save council");
+                Frame(12);
+                Expect(g.World.Court.royal.meetings==1 && !g.World.Court.royal.Active,"council ends");
+                string command=g.World.Court.royal.decision;
+                Expect(g.Load(Archive.Quick),"load council");
+                Frame(12);
+                Expect(g.World.Court.royal.meetings==1 && g.World.Court.royal.decision==command,"replay council order");
+                Key('r');Tap("軍議卓へ");
+                Key('n');Tap("黒曜城の初鳴き");Tap("新しく始める");
+                Frame(4.55);
+                Expect(Visible("Firestone · shard")==8 && g.World.Court.hatchling<0 && g.Save(Archive.Quick,true),"save cracking egg");
+                Frame(6.25);
+                int chick=g.World.Court.hatchling;
+                Expect(chick>=0 && g.World.PersonAt(chick).mother==g.World.Court.dragon && Visible("Amber dragon")==2,"life at the nest");
+                Expect(g.Load(Archive.Quick),"load incubating egg");Frame(6.25);
+                Expect(g.World.Court.hatchling==chick && g.World.PersonAt(chick).raisedBy==g.World.Court.keeper &&
+                    g.World.Count==76 && Visible("Amber dragon")==2,"exactly one companion after resume");
+                Frame(7);
+                Expect(!g.World.NestActive && Visible("Firestone · shard")==0,"shell settled");
+                Key('k');Tap("軍議卓へ");
+                void ClickTable(CastlePlan area)
+                {
+                    var uv=g.Camera.Project(Art.Draw.P(area.table,.93f));
+                    g.Input(1,uv.X*1280,uv.Y*800,0,0);g.Input(2,uv.X*1280,uv.Y*800,0,0);
+                    long stamp=g.World.Now;
+                    Frame(1);
+                    Expect(g.MenuVisible && g.World.Now==stamp && g.Hud.Exists(x=>x.text=="配給のみ"),"plan while paused");
+                }
+                Expect(g.World.Possess(g.World.Ruler.id),"dark command");Frame();
+                ClickTable(CastlePlan.Black);
+                Tap("配給のみ");Tap("40％");Tap("命令を下す");
+                Expect(!g.MenuVisible && g.World.Court.black.military==40,"black ration split");
+                Key('n');Tap("王女と軍議卓");Tap("新しく始める");
+                var rulerAt=g.Position(g.World.King);
+                g.Input(3,rulerAt.X,rulerAt.Y,0,0);Frame();Tap("憑依");
+                ClickTable(CastlePlan.Royal);
+                var unit=g.World.Data.people.Find(p=>g.World.AvailableForOrders(p,false));
+                Tap(unit.name);Tap("守備");Tap("教会");Tap("30％");Tap("命令を下す");
+                Expect(!g.MenuVisible && unit.posting==Posting.Defend && unit.dutyStation==(int)Place.Church &&
+                    g.World.Court.royal.military==30 && g.Save(Archive.Quick,true) && g.Load(Archive.Quick),"post and save");
+                Frame(35);
+                Expect(g.World.PersonAt(unit.id).pos.Distance(Town.At(Place.Church))<1.3f,"march to posted facility");
+                Debug.Log("LUNE_CASTLES OK two stories, mid-report and egg reloads, one birth, both maps, pause, rations, watch and resume");
+                Key('n');Tap("王家を継ぐ子");Tap("新しく始める");
+                Frame(5);
+                var wards=g.World.Successors();
+                Expect(wards.Count==1 && wards[0].AdoptedBy(g.World.King.id) && wards[0].age==17,"minor ward");
+                int heir=wards[0].id;
+                Key('r');Tap("家系図");
+                Expect(g.Hud.Exists(b=>b.text!=null && b.text.StartsWith("養子",StringComparison.Ordinal)),"adoption in family tree");
+                Key(27);
+                Frame(30);
+                Expect(g.World.Interregnum && g.World.Regent()?.name=="リゼット" &&
+                    g.Save(Archive.Quick,true) && g.Load(Archive.Quick),"restore the regency");
+                Frame(26);
+                Expect(g.World.King?.id==heir && g.World.King.age==18 && g.World.Court.sovereigns==2 &&
+                    g.World.King.adoptiveParents.Length==2 && g.World.Data.journal.FindAll(e=>e.fact==Fact.Adoption).Count==1,
+                    "adopted heir takes the crown at adulthood");
+                Debug.Log("LUNE_LEGACY OK adoption, family tree, minority, save during regency and one accession");
                 Debug.Log("LUNE_CHECK PASS runtime");
             }
             finally

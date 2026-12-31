@@ -212,7 +212,7 @@ namespace Lune
                         continue;
                     }
                     if(p.hp<=0){p.hp=1;p.Think("手当てをしてもらった。",Now);}
-                    if(won && !e.duel)EarnXP(p,11);
+                    if(won && !e.duel){EarnXP(p,11);Recognise(p,4,0);}
                     SetAct(p,p.manual?Intent.Manual:Intent.Rest,2);
                 }
             }

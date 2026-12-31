@@ -115,7 +115,7 @@ namespace Lune
     public sealed partial class World
     {
         static Intent Purpose(Person p)=>p.act==Intent.Travel?p.plan:p.act;
-        static bool Outside(Person p)=>p.Alive && !p.IsCreature && p.age>=3 &&
+        static bool Outside(Person p)=>p.Alive && (p.IsCreature?p.army:p.age>=3) &&
             p.inside<0 && p.battle<0 && p.act!=Intent.Fallen;
         static bool HasPlace(Person p)
         {
@@ -129,7 +129,8 @@ namespace Lune
             var act=Purpose(p);
             // Even the introductory party can share a destination with a
             // patrol. Only the owner and a practising fighter need exact marks.
-            return act==Intent.Tend && (p.shop>=0 || p==Seller) ||
+            return act==Intent.Council || act==Intent.Nest ||
+                act==Intent.Tend && (p.shop>=0 || p==Seller) ||
                 !Data.living && p==Seller && act==Intent.Return ||
                 act==Intent.Train && Town.PracticePost(goal,p.Stature)>=0;
         }
@@ -144,7 +145,15 @@ namespace Lune
         // the first few rings only when they are full.
         const float FirstRing=.965f, RingStep=.35f, MaxRadius=15f;
         readonly List<Neighbour> nearby=new List<Neighbour>(32);
-        static float Space(Person p)=>Purpose(p)==Intent.Perform?.71f:Math.Max(.38f,.435f*p.Stature);
+        static float Space(Person p)
+        {
+            if(!p.IsCreature)return Purpose(p)==Intent.Perform?.71f:Math.Max(.38f,.435f*p.Stature);
+            return p.form switch
+            {
+                BeastKind.Dragon=>p.age>=3?1.13f:p.age<1?.443f:.731f,
+                BeastKind.Wing=>.59f,BeastKind.Hearth=>.441f,_=>.691f
+            };
+        }
         void Consider(Person p,Person other,Spot goal)
         {
             if(p==other || !HasPlace(other) || !Data.stopsAssigned && other.needsStop)return;
@@ -244,6 +253,18 @@ namespace Lune
                 // (0.80 to 1.035). Keep that whole range free for the next user.
                 if(stop.Distance(Town.Training)<MaxRadius+5)
                     for(int i=0;i<Town.Posts;i++)KeepFree(Town.Mark(i,.92f),.12f*Town.DrillReach);
+                if(IsRealm && Town.CourtAt(stop,PassableSites) is CastlePlan area)
+                {
+                    foreach(var point in area.sconces)KeepFree(point,-.21f);
+                    // A keeper and the two dragons need these three marks to be
+                    // free when they arrive. Reserve them for the duration of incubation.
+                    if(area.dark && NestActive)
+                    {
+                        if(p.id!=Court.keeper)KeepFree(KeeperMark);
+                        if(p.id!=Court.dragon)KeepFree(CastlePlan.Lair,.47f);
+                        if(p.id!=Court.hatchling)KeepFree(HatchMark);
+                    }
+                }
                 if(float.IsPositiveInfinity(Cost(stop)))stop=FreePlace(p,stop);
             }
             p.Approach(stop,PassableSites,initial && p.Reached);

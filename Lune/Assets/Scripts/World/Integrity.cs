@@ -35,7 +35,7 @@ namespace Lune
                 var e=Data.journal[i];
                 Require(e!=null && e.id==i+1 && e.time>=latest && e.time<=Now && !string.IsNullOrEmpty(e.line) &&
                     (uint)e.who<Count && Reference(e.other) && Reference(e.third) && ValidPoint(e.place) &&
-                    (uint)e.fact<=(uint)Fact.Storm && (e.participants==null || ValidMembers(e.participants)),"出来事");
+                    (uint)e.fact<=(uint)Fact.Adoption && (e.participants==null || ValidMembers(e.participants)),"出来事");
                 latest=e.time;
             }
             foreach(var p in Data.people)
@@ -48,6 +48,12 @@ namespace Lune
                     Reference(p.partner) && Reference(p.partnerInLove) && Reference(p.raisedBy) && Reference(p.carrier) &&
                     Reference(p.rescuing) && Reference(p.enemy) && Reference(p.castingAt) && Reference(p.taming) &&
                     p.father!=p.id && p.mother!=p.id && p.spouse!=p.id,"人間関係");
+                p.adoptiveParents??=Array.Empty<int>();
+                Require(p.adoptiveParents.Length<=2 && (!p.Adopted || p.royal),"養子縁組");
+                foreach(int id in p.adoptiveParents)
+                    Require((uint)id<Count && id!=p.id && id!=p.mother && id!=p.father &&
+                        !PersonAt(id).IsCreature && !DescendsFrom(PersonAt(id),p),"養親");
+                Require(p.adoptiveParents.Length!=2 || p.adoptiveParents[0]!=p.adoptiveParents[1],"養親の重複");
                 foreach(var r in p.ties)Require(r!=null && (uint)r.with<Count,"好感度");
                 foreach(var m in p.memories)Require(m!=null && (uint)m.who<Count && (uint)m.kind<=(uint)MemoryKind.Duel,"思い出");
                 Require(PlaceId(p.inside) && PlaceId(p.shop) && PlaceId(p.targetPlace) &&

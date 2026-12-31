@@ -25,6 +25,19 @@ namespace Lune.Play
                 }
                 Lamps[index]=point;brightness[index]=distance;
             }
+            if(World.IsRealm)
+            {
+                void CastleLight(CastlePlan a)
+                {
+                    Offer(P(a.table,1.31f)+P(-1.06f,0,.463f));
+                    Offer(P(a.throne,1.63f));
+                    Offer(P(a.quarters,1.47f));
+                    if(a.dark)Offer(P(CastlePlan.Nest,.97f));
+                    foreach(var point in a.sconces)Offer(P(point,1.46f));
+                }
+                if(World.Available((int)Place.Castle))CastleLight(CastlePlan.Royal);
+                CastleLight(CastlePlan.Black);
+            }
             Offer(P(-5.07f,1.81f,.78f));Offer(P(5.51f,1.47f,2.585f));Offer(P(10.49f,1.47f,2.585f));
             Offer(P(-11.44f,1.02f,-7.86f));
             for(int i=0;i<Town.Houses.Length;i++)

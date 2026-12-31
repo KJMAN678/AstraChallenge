@@ -28,7 +28,7 @@ namespace Lune.Art
             for(int i=0;i<1160;i++)
             {
                 float x=r.Range(12,52),z=r.Range(-13,14);
-                if(x>41 && z>-2 && z<13 || Math.Abs(z-1.45f)<1.34f&&x<41 || x>26&&x<41&&z>-3.5f&&z<7.51f)continue;
+                if(x>41 && z>-2 && (z<13 || HasCourts) || Math.Abs(z-1.45f)<1.34f&&x<41 || x>26&&x<41&&z>-3.5f&&z<7.51f)continue;
                 var loc=P(x,-.057f,z);
                 if(!Town.Walkable(new Spot(x,z)))continue;
                 Crop(loc,r.Range(.125f,.395f),x>39?0x917553:0x748235);
@@ -85,6 +85,7 @@ namespace Lune.Art
             for(int j=0;j<27;j++)
             {
                 V v=P(19.73f+j*1.32f,-.31f,21+r.Range(-1.5f,7));
+                if(HasCourts && v.X>36.4f)v+=Z(16.8f);
                 float h=r.Range(3.1f,9.61f);
                 g.Pole(v,v+P(.66f,h,0),r.Range(2.4f,4.3f),.43f,r.Tone(Slate,.31f),7);
                 g.Pole(v+P(.424f,h*.75f,0),v+P(.76f,h+.41f,0),1.257f,.04f,0xe2e8df,6);

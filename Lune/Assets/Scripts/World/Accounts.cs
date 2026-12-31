@@ -79,8 +79,8 @@ namespace Lune
                 foreach(var person in active)
                 {
                     if(!person.Alive || person.IsCreature || person.family==body.family)continue;
-                    if(person.father==body.id || person.mother==body.id){heir=person;break;}
-                    if(heir==null && (body.mother==person.id || body.father==person.id))heir=person;
+                    if(person.ChildOf(body.id)){heir=person;break;}
+                    if(heir==null && body.ChildOf(person.id))heir=person;
                 }
                 if(!estate.Debit(amount))continue;
                 if(heir!=null)

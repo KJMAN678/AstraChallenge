@@ -33,7 +33,7 @@ namespace Lune
             void Wall(float x,float z,float w,float d)=>blocks.Add(new Footprint(x-w/2-.19f,x+w/2+.19f,z-d/2-.19f,z+d/2+.19f));
             Wall(24.25f,15.96f,10.4f,5.05f);
             Wall(24.25f,15.96f,7.83f,6.83f);
-            Wall(34.01f,22.4f,36.5f,6.1f);
+            Wall(28.35f,22.4f,25.2f,6.1f);
             Wall(34.01f,6.34f,11.55f,.82f);
             Wall(34.01f,-2.47f,11.55f,.82f);
             foreach(float x in new[]{28.62f,39.41f})
@@ -43,7 +43,7 @@ namespace Lune
             Wall(31.81f,.06f,.6f,3.93f);Wall(37.41f,4.6f,.63f,2.85f);
             Wall(34.51f,4.72f,1.45f,.5f);
             Wall(35.79f,-.56f,1.65f,.51f);
-            Wall(49.36f,10.42f,10.27f,2.66f);
+            Wall(49.36f,10.6f,10.27f,2.66f);
             Wall(43.55f,7.26f,1.75f,2.82f);Wall(54.97f,7.26f,1.75f,2.82f);
             Wall(51.5f,-6.68f,4.32f,3.1f);
         }

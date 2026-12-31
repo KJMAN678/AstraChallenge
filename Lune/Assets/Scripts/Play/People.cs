@@ -40,7 +40,14 @@ namespace Lune.Play
         // Hide other apartments, private facilities and sleepers in different beds.
         bool VisibleInside(Person p)
         {
-            if(p.inside<0)return true;
+            if(p.inside<0)
+            {
+                if(!World.IsRealm || p.Ground.z<9 || Camera.height<=18.3f && look.HasValue && look.Value.Distance(p.Ground)<.1f)return true;
+                var area=Town.CourtAt(p.Ground,World.PassableSites);
+                return area==null || !area.RoofOver(p.Ground) ||
+                    area.CutAway(new Spot(Camera.focus.X,Camera.focus.Z),Camera.height) ||
+                    look.HasValue && area.CutAway(look.Value,Camera.height);
+            }
             var host=Get(follow);
             if(host==p)return true;
             if(host==null || host.inside!=p.inside || host.family!=p.family)return false;
@@ -67,8 +74,8 @@ namespace Lune.Play
                     }
                     continue;
                 }
-                bool ruler=p==World.Ruler;
-                int key=(patient?1<<20:0)+(ruler?1<<18:0)+(p.age>=64?1<<19:0)+(int)p.job+((int)p.species<<4)+(Math.Min(p.age,18)<<8)+(p.female?65536:0);
+                bool ruler=p==World.Ruler || p==World.King;
+                int key=(p.royal?1<<25:0)+((int)p.form<<21)+(p==World.Captain?1<<24:0)+(patient?1<<20:0)+(ruler?1<<18:0)+(p.age>=64?1<<19:0)+(int)p.job+((int)p.species<<4)+(Math.Min(p.age,18)<<8)+(p.female?65536:0);
                 if(body==null || body.type!=key)
                 {
                     if(body!=null)
@@ -76,7 +83,9 @@ namespace Lune.Play
                         foreach(var part in body.model.pieces)part.visible=false;
                         inactiveModels++;
                     }
-                    body=new Body{model=patient?(Actor)new RescueCart(p):p.IsCreature?(Actor)new Beast(p,ruler):new Walker(p,ruler),type=key};
+                    body=new Body{model=patient?(Actor)new RescueCart(p):
+                        !p.IsCreature || p.form==BeastKind.Hearth?new Walker(p,ruler,p==World.Captain):
+                        p.form==BeastKind.Dragon || p.form==BeastKind.Wing?new SkyBeast(p,ruler):new Beast(p,ruler),type=key};
                     cast[p.id]=body;Drawables.AddRange(body.model.pieces);
                 }
                 if(!body.seen)foreach(var part in body.model.pieces)part.visible=true;

@@ -19,7 +19,8 @@ namespace Lune
     public sealed partial class World
     {
         // Standalone town stories are appended to the enum to preserve older saves.
-        bool KingdomStory=>(Data.scene>=Scenario.Kingdom && Data.scene<=Scenario.Continent) || Data.scene==Scenario.Chapel;
+        bool KingdomStory=>(Data.scene>=Scenario.Kingdom && Data.scene<=Scenario.Continent) || Data.scene==Scenario.Chapel ||
+            Data.scene==Scenario.Council || Data.scene==Scenario.Hatchling || Data.scene==Scenario.Legacy;
         public bool IsRealm=>Region==0 && KingdomStory;
         public Person Ruler=>PersonAt(Data.army.ruler);
         public const int FirstKing=19, FirstWolf=25;
@@ -65,6 +66,7 @@ namespace Lune
             SpawnBeast("緋色",new Spot(43.21f,-5.92f),3,true);
             SpawnBeast("白夜",new Spot(42.26f,-2.76f),2,true);
             SeedHouses();
+            FoundCourts(true);
             Note(Fact.Duty,king,$"{king.name}が黒曜城から領地を治めている。",v);
             if(Data.scene==Scenario.Succession)
             {
@@ -80,6 +82,8 @@ namespace Lune
         {
             for(int i=0;i<InitialHomes.Length;i++)
             {
+                // Two four-person households make room for the crown, captain and habitats.
+                if(IsRealm && (i==7 || i==8))continue;
                 int site=InitialHomes[i];
                 int age=RandomInt(36,51);
                 Species race=(Species)(i%4);

@@ -43,6 +43,7 @@ namespace Lune
             if(p==null || p.act==Intent.Fallen || p.act==Intent.Dead)return false;
             if(p.manual)return true;
             Release();
+            ClearPost(p);p.gathering=-1;p.togetherUntil=0;
             Data.controlled=id;p.manual=true;p.revision++;
             if(p.battle<0)SetAct(p,Intent.Manual,0);
             return true;

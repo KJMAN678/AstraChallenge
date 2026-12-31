@@ -13,13 +13,15 @@ namespace Lune.Play
         int countRows;
         readonly List<int> rowIds=new List<int>();
         readonly List<int> residents=new List<int>();
-        static readonly string[] sceneTitles={"鐘の広場","店主の外出","足りない旅費","最後の一本","十五人の暮らし","月白の地下回廊","リュネ王国","黒曜の継承戦","王都と五つの町","星渡りの大陸","小さな手","教会の灯","噴水前の三つの輪","大剣の稽古"};
+        static readonly string[] sceneTitles={"鐘の広場","店主の外出","足りない旅費","最後の一本","十五人の暮らし","月白の地下回廊","リュネ王国","黒曜の継承戦","王都と五つの町","星渡りの大陸","小さな手","教会の灯","噴水前の三つの輪","大剣の稽古","王女と軍議卓","黒曜城の初鳴き","王家を継ぐ子"};
         static readonly string[] sceneSub={
             "戦士と、噴水のそばの旧友。","武具店のリラはまだ白鹿亭の中。","手元は35G。あと45G足りない。","欲しかった剣が売り切れていた。",
             "家族、商い、それぞれの一日。","森から遺跡へ。二人の初めての旅。","75の命と、黒曜城から迫る魔王軍。","狼と魔法使いが次の王位を争う。",
             "400の命。各地の市をつなぐ交易路。","1,200の命。16の町に広がる暮らし。",
             "鍛冶屋の家に新しい命。兄になったルカ。","蘇生まであと21G。レオンはどうする？",
-            "ロッコの曲芸に、ルカが目を輝かせる。","訓練人形を前に、レオンが大剣を振る。"};
+            "ロッコの曲芸に、ルカが目を輝かせる。","訓練人形を前に、レオンが大剣を振る。",
+            "父王と並び、近衛隊長の報告を聞く。","テイマーが見守る巣で、竜の卵が揺れた。",
+            "老王の養子が成人するまでの一分間。"};
         void Panel(float dt)
         {
             bool inside=mx>=0 && my>=0 && mx<W && my<H;
@@ -109,11 +111,12 @@ namespace Lune.Play
             for(int i=0;i<count;i++)
             {
                 int col=i<10?i/5:i%2,row=i<10?i%5:i/2;
-                float x=pageX+24+col*(w+12),y=pageY+103+row*step;
+                bool last=i==count-1 && count%2==1;
+                float x=pageX+24+(last?(w+12)*.5f:col*(w+12)),y=pageY+103+row*step;
                 bool hover=Area(x,y,w,step-7,Button.New,i);
                 bool current=World.Data.scene==(Scenario)i;
                 Rect(x,y,w,step-7,hover?Smoke:current?Jade:Night,8);
-                Text((col*rows+row+1).ToString("00"),x+7,y,43,step-7,17,Gold,1,2);
+                Text((i+1).ToString("00"),x+7,y,43,step-7,17,Gold,1,2);
                 Text(sceneTitles[i],x+59,y+4,w-97,step*.46f,17,Paper,0,1);
                 Text(sceneSub[i],x+59,y+step*.45f,w-72,step*.39f,13,Pale);
                 Icon(Mark.Diamond,x+w-24,y+step*.27f,hover||current?Gold:Faint,7);
@@ -142,7 +145,7 @@ namespace Lune.Play
         void Guide()
         {
             Sheet("鐘の町リュネ","時の流れに任せて、気になる誰かの一日を追ってみましょう。",627,560,Mark.Sun);
-            float x=pageX+29,y=pageY+101,h=(pageH-178)/((World.IsRealm?11:10)+(World.Towns.Count>1?1:0)+(Music.Enabled?1:0));
+            float x=pageX+29,y=pageY+101,h=(pageH-178)/((World.IsRealm?12:10)+(World.Towns.Count>1?1:0)+(Music.Enabled?1:0));
             void Row(string left,string right)
             {
                 Text(left,x,y,185,h,14,Gold,0,1);Text(right,x+190,y,pageW-246,h,14);
@@ -158,7 +161,11 @@ namespace Lune.Play
             Row("C / F / P","広場に戻る / 人物を追う / 住人を探す");
             Row("M / I / G / A / L","地図 / 人物詳細 / 家計 / 憑依中の行動 / ローカルAI");
             if(World.Towns.Count>1)Row("B","広域図で町の移動・交易の記録を確認");
-            if(World.IsRealm)Row("K / T","魔王軍と王位継承 / テイマーと相棒");
+            if(World.IsRealm)
+            {
+                Row("R / K / T","王家と継承 / 魔王軍 / テイマーと相棒");
+                Row("国王・魔王に憑依中","M で軍議卓へ移動し、卓をクリックして指示する");
+            }
             if(Music.Enabled)Row("V / U","音楽・試聴 / 消音・解除");
             Row("J / N / S / H","年表 / 新しい物語 / 保存・再開 / この手引き");
             Tag("町に戻る",x,pageY+pageH-62,pageW-58,40,Button.Close,0,true);
@@ -190,7 +197,7 @@ namespace Lune.Play
                 float y=pageY+144+n*47;
                 if(Area(x,y,w-106,43,Button.Inspect,p.id))Rect(x,y,w-106,43,Jade,6);
                 if(p.favorite)Icon(Mark.Star,x+16,y+21,Gold,8);
-                Text(p.name,x+36,y,157,43,16,Paper,0,1);Text(p.JobName,x+192,y,119,43,14,Pale);
+                Text(p.name,x+36,y,157,43,16,Paper,0,1);Text(World.Title(p) is string rank && rank!=""?rank:p.JobName,x+192,y,119,43,14,Pale);
                 Text(p.Alive?p.age+"歳":"故人",x+298,y,70,43,14,Pale);
                 Text(!p.Alive?RescuePlace(p):p.army?"魔王軍":World.LocalArea(p.pos),x+376,y,159,43,13,p.army?Gold:Pale);
                 if(CanSee(p))Tag("追いかける",x+w-105,y+3,100,37,Button.Find,p.id);
@@ -284,7 +291,7 @@ namespace Lune.Play
                 Music.Update(ViewMusic(),dt);
                 if(page==Page.Music)songTime+=dt;
             }
-            if(page==Page.None){Speech();DrawOrders();}
+            if(page==Page.None){Speech();DrawOrders();TableHint();}
             Panel(dt);
             Notify(dt);
             switch(page)
@@ -295,6 +302,8 @@ namespace Lune.Play
                 case Page.Music:MusicPage();break;
                 case Page.Confirm:Confirm();break;
                 case Page.Scenes:ScenePicker();break;
+                case Page.Royal:RoyalHouse();break;
+                case Page.Strategy:CommandMap();break;
                 case Page.Provinces:Provinces();break;
                 case Page.Freight:Freight();break;
                 case Page.Dreams:Intelligence();break;

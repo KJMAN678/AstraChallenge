@@ -5,7 +5,7 @@ namespace Lune.Play
 {
     public sealed partial class Game
     {
-        static readonly string[] subjects={"すべて","お気に入り","家族","仕事と夢","冒険","魔王軍","町の変化","死と救助"};
+        static readonly string[] subjects={"すべて","お気に入り","家族","仕事と夢","冒険","王家と魔王軍","町の変化","死と救助"};
         readonly List<(int region,Entry e)> excerpts=new List<(int,Entry)>();
         int[] readThrough=Array.Empty<int>();
         int historyYear,historyTopic,historyRegion=-1,recordRegion=-1,anchorRegion=-1;
@@ -36,11 +36,11 @@ namespace Lune.Play
                     if(e.participants!=null)
                         foreach(int member in e.participants)if(t.PersonAt(member)?.favorite==true)return true;
                     return false;
-                case 2:return e.fact==Fact.Love || e.fact==Fact.Marriage || e.fact==Fact.Birth || e.fact==Fact.Parent || e.fact==Fact.Move;
+                case 2:return e.fact==Fact.Adoption || e.fact==Fact.Love || e.fact==Fact.Marriage || e.fact==Fact.Birth || e.fact==Fact.Parent || e.fact==Fact.Move;
                 case 3:return e.fact==Fact.Change || e.fact==Fact.Goal || e.fact==Fact.Work || e.fact==Fact.Skill || e.fact==Fact.Sale;
                 case 4:return e.fact==Fact.Departure || e.fact==Fact.Journey || e.fact==Fact.Crossing || e.fact==Fact.Return ||
                     e.fact==Fact.Clash || e.fact==Fact.Quest || e.fact==Fact.Gear;
-                case 5:return e.fact==Fact.Crown || e.fact==Fact.Raid || e.fact==Fact.Duty || e.fact==Fact.Tame;
+                case 5:return e.fact==Fact.Adoption || e.fact==Fact.Crown || e.fact==Fact.Raid || e.fact==Fact.Duty || e.fact==Fact.Tame;
                 case 6:return e.fact==Fact.Building || e.fact==Fact.Storm || e.fact==Fact.Raid || e.fact==Fact.Supply;
                 case 7:return e.fact==Fact.Rescue || e.fact==Fact.Loss || e.fact==Fact.Aid || e.fact==Fact.Revive;
                 default:return true;

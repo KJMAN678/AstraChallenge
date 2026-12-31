@@ -18,30 +18,33 @@ namespace Lune.Art
         public readonly Person person;
 
         public static float Stature(Person p)=>p.Stature;
-        public Walker(Person p,bool ruler=false)
+        public Walker(Person p,bool ruler=false,bool captain=false)
         {
             person=p;
             woman=p.female;
             var job=p.job;
             wizard=p.Adult && job==Profession.Mage;
             armour=p.Adult && (job==Profession.Warrior||job==Profession.Guard);
-            apron=p.Adult && (job==Profession.Merchant||job==Profession.Smith);
+            apron=p.form==BeastKind.Hearth || p.Adult && (job==Profession.Merchant||job==Profession.Smith);
             robe=wizard||p.Adult && job==Profession.Priest||apron;
             cloth=job switch{
                 Profession.Warrior=>0xad2723,Profession.Guard=>0x315d89,Profession.Priest=>0xeae1cc,
                 Profession.Merchant=>0x3b6353,Profession.Smith=>0x693329,Profession.Bard=>0xc77728,
                 Profession.Mage=>0x674482,_=>0x39494c};
             if(p.Child)cloth=(p.id%5) switch {0=>0x447a76,1=>0xbc6739,2=>0x6684a3,3=>0xa46b81,_=>0xb68b41};
-            if(ruler)cloth=0x782344;
+            if(p.royal)cloth=p.Child?0x256d80:0x274e7a;
+            if(captain)cloth=0x204969;
+            if(ruler)cloth=p.army?0x782344:0x1e4773;
             if(p.id>2)cloth=Shade(cloth,.83f+(p.id%4)*.116f);
             cloth2=Shade(cloth,.69f);
             skin=p.skinTone!=0?p.skinTone:p.species==Species.Demon?0xb17478:p.id==0?0xcd895c:p.id==1?0xe0a273:p.id==2?0xf3c099:
                 p.id%5==0?0x9d5a40:p.id%3==1?0xbf7753:0xe8ac81;
+            if(p.form==BeastKind.Hearth)skin=0x749559;
             lip=Mix(skin,0x6d2422,.59f);
             hair=p.age>=64?0xc4b4a3:p.hair!=0?p.hair:p.id==0?0x683021:p.id==1?0x543022:p.id==2?0x83412a:
                 p.id%3==0?0x42251e:p.id%3==1?0xb27732:0x564039;
             boot=p.id==0?0x462d24:0x52372e;
-            size=Stature(p);
+            size=p.form==BeastKind.Hearth?.79f:Stature(p);
             body=Add(p.name+" torso");head=Add("Head");
             shade=Add("Contact",Surface.Shade);
             wrap=Add("Cloth");sword=Add("Sword");shield=Add("Scabbard");book=Add("Book");tool=Add("Trade");
@@ -54,7 +57,7 @@ namespace Lune.Art
             }
             Torso(body.mesh);FaceAndHair(head.mesh,ruler);
             if(ruler)Regalia.Crown(head.mesh,P(0,.083f,-.016f),1.02f);
-            if(armour||wizard)Cloak(wrap.mesh);else if(apron && woman)Skirt(wrap.mesh);else if(apron)Apron(wrap.mesh);
+            if(armour||wizard || p.royal)Cloak(wrap.mesh);else if(apron && woman)Skirt(wrap.mesh);else if(apron)Apron(wrap.mesh);
             Grimoire(book.mesh);
             if(p.Adult){Forge.Sword(sword.mesh);Sheath(shield.mesh);}
             if(p.Adult && p.job==Profession.Warrior)
@@ -74,6 +77,8 @@ namespace Lune.Art
             }
             if(p.Adult && p.job==Profession.Bard)MakeRings();
             else if(p.Adult)Accessory(tool.mesh);
+            if(p.Adult)MakeBaton();
+            if(p.form==BeastKind.Hearth || captain || p.royal || ruler)CourtDress(p,ruler,captain);
             yaw=p.heading;
         }
 
@@ -212,7 +217,7 @@ namespace Lune.Art
                 }
             }
             Adorn(g);
-            if(person.Adult && person.job==Profession.Guard)
+            if(!ruler && person.Adult && person.job==Profession.Guard)
             {
                 g.Lathe(default,Iron,12,new Band(.024f,.155f),new Band(.076f,.125f),
                     new Band(.163f,.096f),new Band(.221f,.024f));

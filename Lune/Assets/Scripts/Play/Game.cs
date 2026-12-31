@@ -26,6 +26,7 @@ namespace Lune.Play
         Village town;
         readonly Sparks flashes=new Sparks();
         Spot? look=null;
+        bool followHeir;
         public Game(Scenario scene)
         {
             SetWorld(new World(scene));
@@ -34,11 +35,20 @@ namespace Lune.Play
         {
             bool enabled=World?.Oracle!=null;
             if(World!=null && World!=world)World.UseOracle(null);
-            if(town==null || town.Region!=world.Region)town=new Village(world.Region);
+            if(town==null || town.Region!=world.Region || town.HasCourts!=world.IsRealm)town=new Village(world.Region,world.IsRealm);
             World=world;generation++;
             if(enabled)EnableLocal(true);
             Drawables.Clear();Drawables.AddRange(town.pieces);Drawables.AddRange(flashes.pieces);
             ResetView();
+            followHeir=false;
+            if(World.Now==0 && World.Data.scene==Scenario.Council){ViewCourt(16);Select(World.Court.royal.speaker);}
+            if(World.Now==0 && World.Data.scene==Scenario.Hatchling){ViewCourt(17);Select(World.Court.keeper);}
+            if(World.Data.scene==Scenario.Legacy && World.Now==0 && World.King!=null)
+            {
+                Camera.focus=P(CastlePlan.Royal.throne+new Spot(-.18f,-1.08f),1.12f);
+                Camera.height=4.98f;
+                Select(World.King.id);followHeir=true;
+            }
             if(World.Data.scene==Scenario.Sparring && World.Now==0)
             {
                 Camera.focus=FollowPoint(World.Hero);Camera.height=3.53f;
@@ -71,7 +81,12 @@ namespace Lune.Play
         }
         public void StartPreview(double seconds,string camera,string mode,int w,int h)
         {
+            // A capture can jump past an entire conversation without rendering a frame.
+            // Let the usual HUD logic pick the current thought once the clock has advanced.
+            long start=World.Now;
             clock.Advance(World,seconds);
+            if(!string.IsNullOrEmpty(camera) && camera!="opening")followHeir=false;
+            if(World.Now>start)bubbleTime=Math.Max(0,bubbleTime-(World.Now-start)/(float)Lune.World.Hz);
             if(camera=="square"){Camera.height=5.7f;Camera.focus=P(-1.27f,.80f,.86f);}
             if(camera=="bridge"){Camera.height=6.59f;Camera.focus=P(6.57f,.61f,1.69f);}
             if(camera=="landmark"){Camera.height=10.6f;Camera.focus=P(.45f,2.17f,4.26f);}
@@ -80,6 +95,11 @@ namespace Lune.Play
             if(camera=="shop"){Camera.height=3.7f;Camera.focus=P(-3.41f,1.07f,1.379f);}
             if(camera=="damage"){Camera.height=9.64f;Camera.focus=P(-6.62f,.74f,1.86f);}
             if(camera=="yard")ViewYard();
+            if(camera=="palace")ViewCourt(1);
+            if(camera=="fort")ViewCourt(3);
+            if(camera=="council")ViewCourt(16);
+            if(camera=="hatch")ViewCourt(17);
+            if(camera=="warchamber")ViewCourt(18);
             if(camera=="forge"){Camera.height=5.3f;Camera.focus=P(Town.At(Place.Forge),.91f);}
             if(camera=="castle"){Camera.height=19.5f;Camera.focus=P(Town.At(Place.Castle),6.83f);}
             if(camera=="church"){Camera.height=11;Camera.focus=P(Town.At(Place.Church),2);}
@@ -98,8 +118,18 @@ namespace Lune.Play
         public void Frame(double dt,int width,int height)
         {
             World.Watched=follow>=0?follow:selected;
-            clock.Advance(World,dt);
+            if(page!=Page.Strategy)clock.Advance(World,dt);
             if(clock.Rate>0 && World.Pending>0)World.PumpDecisions();
+            if(followHeir && World.Now>=11*Lune.World.Hz && page==Page.None)
+            {
+                followHeir=false;
+                // Keep the adopted heir in sight after they leave the throne room.
+                if(follow<0 && selected==World.Court.founder && World.Data.controlled<0)
+                {
+                    var child=World.Data.people.Find(p=>p.AdoptedBy(selected) && p.Alive);
+                    if(child!=null)Focus(child.id);
+                }
+            }
             Camera.width=Camera.height*width/Math.Max(1,height);
             float sunAngle=((float)World.Hour-6f)*Tau/24;
             float level=Sin(sunAngle);

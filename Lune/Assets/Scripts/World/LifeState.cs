@@ -111,6 +111,11 @@ namespace Lune
                 case Intent.Dead:return "故人";
                 case Intent.Train:case Intent.Change:return "修行";
                 case Intent.March:return "行軍";
+                case Intent.Council:return "軍議";
+                case Intent.Nest:return "竜の孵化";
+                case Intent.Audience:return "謁見";
+                case Intent.Mess:return "会食";
+                case Intent.Watch:return "拠点の守備";
                 case Intent.Rebuild:return "家の再建";
                 case Intent.Work:return "仕事";
                 case Intent.Manual:return "憑依中";

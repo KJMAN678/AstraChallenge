@@ -14,7 +14,7 @@ namespace Lune
     public sealed partial class World
     {
         public int BuildingCount=>Town.OriginalBuildings+Data.newHomes;
-        public ulong PassableSites=>Data.ruins|((1UL<<Town.Houses.Length)-(1UL<<BuildingCount));
+        public ulong PassableSites=>Town.GateMask(IsRealm)|Data.ruins|((1UL<<Town.Houses.Length)-(1UL<<BuildingCount));
         public bool Available(int building)=>building>=0 && building<BuildingCount && !Destroyed(building);
 
         public const int LoftCost=184;

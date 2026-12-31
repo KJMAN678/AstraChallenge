@@ -18,6 +18,7 @@ namespace Lune
             // A deliberate change to an actor's routine ends the introductory trip.
             if(p.id<3&&!Data.living)Data.living=true;
             NoLongerBusy(p);
+            if(IsRealm && !p.IsCreature && CastleRoutine(p,intent))return true;
             if(IsRealm && p.army && !p.IsCreature && (intent!=Intent.Work||p.CanWork) && (intent!=Intent.Change || p.wantsJob) &&
                 GarrisonPlan(p,new Choice(intent,1,"憑依")))return true;
             switch(intent)

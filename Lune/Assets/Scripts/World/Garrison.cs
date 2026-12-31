@@ -5,7 +5,7 @@ namespace Lune
 {
     public sealed partial class World
     {
-        public bool CanEnlist(Person p)=>IsRealm && p!=null && p.CanFight && !p.army && !p.wild &&
+        public bool CanEnlist(Person p)=>IsRealm && p!=null && p.CanFight && !p.army && !p.wild && p!=King &&
             p.species!=Species.Wildlife && (p.IsCreature || p.Adult) && p.battle<0 && p.party<0 && p.rescuing<0;
         public bool Enlist(Person p)
         {
@@ -51,7 +51,7 @@ namespace Lune
                     if(Wallet(p).pantry==0)
                     {
                         if(Wallet(p).Debit(4))Wallet(p).pantry++;
-                        else if(Data.army.supplies>0){Data.army.supplies--;Wallet(p).pantry++;}
+                        else if(ArmyStores(true)>0){UseStores(true,1,false);Wallet(p).pantry++;}
                         else {TravelTo(p,Intent.Eat,den,"野草を摘んでこよう。");return true;}
                     }
                     TravelTo(p,Intent.Cook,den,"食事にしよう。");return true;
@@ -89,7 +89,14 @@ namespace Lune
             if(p.raisedBy>=0 && !p.deployed && p!=Ruler)
             {
                 var master=PersonAt(p.raisedBy);
-                if(master!=null && master.Alive && master.pos.Distance(p.pos)>2.88f && Now>=p.nextRoam && p.act!=Intent.Camp)
+                if(p.form==BeastKind.Wolf && master?.act==Intent.Nest && NestActive)
+                {
+                    if(p.act!=Intent.Follow || p.target.Distance(CastlePlan.Kennel)>.1f)
+                        Go(p,Intent.Follow,CastlePlan.Kennel);
+                    if(p.Reached)p.Face(CastlePlan.Nest);
+                    handled=true;return;
+                }
+                if(master!=null && master.Alive && master.pos.Distance(p.pos)>2.88f && Now>=p.nextRoam && p.act!=Intent.Camp && p.act!=Intent.Travel && p.act!=Intent.Council)
                 {
                     var path=Town.Nearest(master.pos+new Spot(-1.03f,-.54f));
                     if(Go(p,Intent.Follow,path))p.nextRoam=Now+Hz*2;
@@ -100,41 +107,60 @@ namespace Lune
         partial void ArmyUpdate()
         {
             if(!IsRealm){if(Data.works.Count>0)RebuildTown();return;}
-            var host=Data.army;
             StepCrown();
+            RoyalUpdate();
             TendBeasts();
-            if(Ruler!=null && Now>=host.nextCouncil && Now>=host.occupiedUntil)
-            {
-                host.nextCouncil=Now+Hz*RandomInt(290,480);
-                ConsiderRaid();
-            }
+            if(Now>=Court.nextEgg)PrepareNest(false);
+            AttendNest();
+            CouncilUpdate();
+            FindGuest(false);FindGuest(true);
             RebuildTown();
         }
         partial void KingdomDay()
         {
             if(!IsRealm)return;
-            var host=Data.army;
             FillRanks();
-            int suppliers=0;
-            foreach(var p in Data.people)if(p.army && p.Alive && !p.IsCreature && p.tasks>0)suppliers++;
-            host.supplies=Math.Min(96,host.supplies+suppliers*2+Choose(6));
+            int delivered=0,hunted=0,levy=0;
+            foreach(var p in active)
+            {
+                if(!p.Alive)continue;
+                if(!p.army)
+                {
+                    if(p.lastWorkDay>=Day-1 && p.tasks>0)levy++;
+                    continue;
+                }
+                if(p.IsCreature)
+                {
+                    // Independent packs forage near the fort, including in a short-handed army.
+                    if(p.age>=2 && p.hp*2>=p.maxHP && p.party<0 && p.battle<0)hunted+=p.deployed?4:3;
+                }
+                else if(p.tasks>0 && p.lastWorkDay>=Day-1)delivered+=6;
+            }
+            int before=Stores(true);
+            Restock(true,delivered+hunted+Choose(6));
+            Restock(false,levy);
+            if(before<18 && Stores(true)>=18 && Ruler!=null)
+                Note(Fact.Supply,Ruler,$"黒曜城に狩りと仕事の収穫が届いた。備蓄は{Stores(true)}食に回復した。");
         }
         void FillRanks()
         {
-            int total=0,keepers=0;
+            int total=0,keepers=0,regulars=0;
             foreach(var member in active)
             {
                 if(!member.army || !member.Alive)continue;
-                total++;if(IsKeeper(member))keepers++;
+                total++;
+                if(!member.IsCreature && member.CanWork)regulars++;
+                if(IsKeeper(member))keepers++;
             }
-            if(total>=7 && keepers>0)return;
+            // A brood of young beasts still needs staff to feed, train and command it.
+            if(total>=7 && regulars>=5 && keepers>0)return;
             if(keepers==0)
             {
                 foreach(var p in active)
                     if(p.army && p.CanWork && p!=Ruler && p.handling>=9 && !p.wantsJob && p.party<0)
                     {RequestTraining(p,Profession.Tamer);keepers++;break;}
             }
-            if(total>=10 || total>=7 && keepers>0)return;
+            if(total>=14 || total>=7 && regulars>=5 && keepers>0)return;
             // Citizens with royal ambitions can enlist, as can travellers from the eastern pass.
             foreach(var p in active)
             {
@@ -152,7 +178,6 @@ namespace Lune
             Go(traveller,Intent.March,Town.Arena,"自分の力を試してみたい。");
             if(Ruler==null)StartSuccession();
         }
-        partial void ConsiderRaid();
         partial void RebuildTown();
     }
 }

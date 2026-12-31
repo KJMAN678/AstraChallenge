@@ -86,9 +86,11 @@ namespace Lune
         public bool Relative(Person a,Person b)
         {
             if(a==null || b==null)return false;
-            if(a==b||a.father==b.id || a.mother==b.id || b.father==a.id || b.mother==a.id)return true;
+            if(a==b || a.ChildOf(b.id) || b.ChildOf(a.id))return true;
             if(a.father>=0 && a.father==b.father ||a.mother>=0 && a.mother==b.mother)return true;
-            bool IsParent(Person parent,int id)=>parent!=null && (parent.father==id||parent.mother==id);
+            bool IsParent(Person parent,int id)=>parent!=null && parent.ChildOf(id);
+            foreach(int id in a.adoptiveParents)if(b.ChildOf(id) || IsParent(PersonAt(id),b.id))return true;
+            foreach(int id in b.adoptiveParents)if(a.ChildOf(id) || IsParent(PersonAt(id),a.id))return true;
             return IsParent(PersonAt(a.father),b.id)||IsParent(PersonAt(a.mother),b.id)||
                 IsParent(PersonAt(b.father),a.id)||IsParent(PersonAt(b.mother),a.id);
         }

@@ -203,6 +203,7 @@ namespace Lune
             bool handled=false;
             FamilyChoice(p,ref handled);if(handled)return;
             var choice=Decide(p);
+            if(IsRealm && CastleRoutine(p,choice.action))return;
             if(IsRealm && p.army && !p.IsCreature && GarrisonPlan(p,choice))return;
             int house=Wallet(p).house;
             switch(choice.action)
@@ -258,11 +259,14 @@ namespace Lune
                 p.onDuty=true;
                 if(plan==Intent.Tend)p.Face(p.pos+new Spot(0,-1));
                 else if(plan==Intent.Perform)FaceAudience(p);
+                else if(IsRealm && Town.CourtAt(p.pos,PassableSites) is CastlePlan c)
+                    p.FaceFromStop(c.InRoom(p.pos)?c.table:p.pos.Distance(c.training)<2?c.training:c.gate);
                 else if(Town.Practising(p)<0)p.FaceFromStop(Town.Fountain);
                 return;
             }
             switch(plan)
             {
+                case Intent.Mess:EatAtTable(p);return;
                 case Intent.Shop:
                     if(!Trading(Shop(p.targetPlace))){HandleShop(p);return;}
                     SetAct(p,Intent.Shop,1.85f);p.FaceFromStop(AtShop(p.targetPlace));return;

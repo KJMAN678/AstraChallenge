@@ -47,7 +47,7 @@ namespace Lune
         {
             if(p==null || !p.Alive || cause==Cause.None)return;
             populationChanged=true;
-            p.cause=cause;p.hp=0;p.revision++;p.diedAt=Now;p.inChapel=false;
+            ClearPost(p);p.cause=cause;p.hp=0;p.revision++;p.diedAt=Now;p.inChapel=false;
             p.carrier=-1;p.rescueAfter=Now+55*Hz;p.onDuty=false;p.guarding=false;
             if(p.party>=0)p.rescueAfter=Math.Max(Party(p).due,p.rescueAfter);
             if(p.rescuing>=0)
@@ -59,7 +59,7 @@ namespace Lune
             if(p.manual){Data.controlled=-1;p.manual=false;}
             SetAct(p,Intent.Dead,0);
             Note(Fact.Loss,p,cause==Cause.Age?$"{p.name}は{p.age}歳で天寿を全うした。":$"{p.name}が戦いで命を落とした。");
-            DeathInFamily(p);ArmyDeath(p);
+            DeathInFamily(p);ArmyDeath(p);RoyalDeath(p);
         }
         partial void DeathInFamily(Person p);
         partial void ArmyDeath(Person deceased);
@@ -68,7 +68,7 @@ namespace Lune
             if(!CanReturn(p)||carrier==null||!carrier.CanFight ||p.inChapel || p.carrier!=carrier.id ||
                carrier.pos.Distance(Town.At(Place.Church))>1.5f)return false;
             p.pos=Town.At(Place.Church);p.Stay();p.inChapel=true;p.carrier=-1;carrier.rescuing=-1;
-            Data.rescued++;
+            Data.rescued++;Recognise(carrier,0,6);
             Note(Fact.Rescue,carrier,$"{carrier.name}は{p.name}の遺体を教会に運んだ。",p);
             return true;
         }
@@ -87,7 +87,7 @@ namespace Lune
             p.nextBirthday+=Now-p.diedAt;
             SetAct(p,Intent.Rest,4,"……帰ってこられた。");
             Note(Fact.Revive,p,$"{priest.name}が{p.name}を蘇生した。費用は{Settings.Resuscitation}G。",priest);
-            RecordAid(priest,p);
+            RecordAid(priest,p);Recognise(priest,0,5);Recognise(donor,0,3);
             if(donor!=null)
             {
                 var help=Note(Fact.Aid,donor,$"{donor.name}が{p.name}の蘇生に{gift}Gを出した。",p);
@@ -100,7 +100,7 @@ namespace Lune
                 if(s!=null && s.owner<0){s.owner=p.id;s.closed=Destroyed(p.shop);}
                 else if(s==null || s.owner!=p.id)p.shop=-1;
             }
-            Data.revivals++;Reconsider(p,Fact.Revive,priest);
+            Data.revivals++;RoyalReturn(p);Reconsider(p,Fact.Revive,priest);
             return true;
         }
         public bool Search(Person carrier,Person body)
@@ -194,11 +194,16 @@ namespace Lune
             if(p.battle>=0 ||p.party>=0){handled=true;return;}
             if(p.rescuing>=0){Carry(p);handled=true;return;}
             if(p.manual)return;
+            if(IsRealm && (p.act==Intent.Council && p.next>Now || WatchingEgg(p) || StandWatch(p) || Gathering(p))){handled=true;return;}
             if((p.repairing>=0 && p.act==Intent.Rebuild) || (p.defending>=0 && p.act==Intent.Guard))
             {handled=true;return;}
             SpecialDuty(p,ref handled);
             if(handled)return;
-            if(p.IsCreature){CreatureDay(p);handled=true;}
+            if(p.IsCreature)
+            {
+                if(IsRealm && p.army)BeastDay(p);else CreatureDay(p);
+                handled=true;
+            }
         }
         partial void AdvanceRegion()
         {

@@ -35,7 +35,7 @@ static partial class Program
                     people.Clear();
                     foreach(var p in town.Living)
                     {
-                        if(!p.Alive || p.IsCreature || p.inside>=0 || p.age<3 || p.battle>=0 || p.act==Intent.Fallen ||
+                        if(!p.Alive || (p.IsCreature?!p.army:p.age<3) || p.inside>=0 || p.battle>=0 || p.act==Intent.Fallen ||
                             p.Walking || !p.Reached && (!p.HasApproach || p.leg<p.approach.Count))continue;
                         Spot at=p.Ground;
                         count++;
@@ -84,11 +84,14 @@ static partial class Program
 
     static void SpecialStops()
     {
-        // In this seed the patrol chooses the prologue's bridge exit and a
-        // short dwarf later uses the centre post beside a conversation.
+        // The patrol now starts in the castle yard. Give it the same destination
+        // explicitly so the bridge conflict doesn't depend on the castle's daily routine.
         var w=new World(Scenario.Continent,420051);
-        Tick(w,27.45);
         var guard=w.PersonAt(5);
+        guard.ClearApproach();guard.pos=new Spot(4.21f,.63f);guard.Stay();
+        Check(w.Go(guard,Intent.Patrol,Town.Exit),"a patrol approaches the bridge");
+        guard.next=35*World.Hz;
+        Tick(w,27.45);
         Check(guard.act==Intent.Patrol && guard.pos.Distance(Town.Exit)<.01f &&
             w.Hero.pos.Distance(Town.Exit)<.01f && w.Hero.Ground.Distance(guard.Ground)>.75f,
             "two simultaneous stops at the bridge exit");

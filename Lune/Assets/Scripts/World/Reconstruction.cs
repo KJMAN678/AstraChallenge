@@ -29,6 +29,29 @@ namespace Lune
     {
         public bool Destroyed(int building)=>building>=0 && building<Town.Houses.Length && (Data.ruins&(1UL<<building))!=0;
         public bool OpenRoute(Spot a,Spot b,List<Spot> points)=>Town.Route(a,b,points,PassableSites);
+        // Rooms in the cutaway have their own destinations. Their occupants don't use
+        // the hidden "inside" flag that ties an ordinary resident to a house.
+        bool EvacuateCourt(Person p)
+        {
+            if(p.army || p.IsCreature || p.rescuing>=0 || p.repairing>=0 || p.defending>=0 ||
+               p.act==Intent.Fallen || p.act==Intent.Battle)return false;
+            bool here=Town.CourtAt(p.pos)==CastlePlan.Royal || Town.CourtAt(p.Ground)==CastlePlan.Royal;
+            if(!here && (p.Reached || Town.CourtAt(p.target)!=CastlePlan.Royal))return false;
+            NoLongerBusy(p);
+            ClearPost(p);
+            p.gathering=-1;p.togetherUntil=0;p.visit=-1;
+            if(!here || p.Infant && !p.manual)
+            {
+                // Stop incoming visitors. Young children follow their carer out.
+                SetAct(p,p.manual?Intent.Manual:Intent.Rest,1,"城には近づけない。");
+                return true;
+            }
+            var rally=CastlePlan.Royal.gate+new Spot((p.id%5-2)*.92f,-.87f-p.id/5%2);
+            var safe=Town.Nearest(rally,3,PassableSites);
+            if(!Go(p,p.manual?Intent.Manual:Intent.Rest,safe,"南門から逃げよう！"))
+                Go(p,p.manual?Intent.Manual:Intent.Rest,CastlePlan.Royal.gate);
+            return true;
+        }
         public bool Destroy(int building,Person aggressor)
         {
             if(!IsRealm || !Available(building) || aggressor==null)return false;
@@ -66,9 +89,12 @@ namespace Lune
                     resident.Think("家族はどこにいる？",Now);
                 }
             }
+            bool palace=building==(int)Place.Castle;
+            if(palace && Court.royal.Active)EndCouncil(false,Court.royal.beat>=5);
             foreach(var p in Data.people)
             {
                 if(!p.Alive ||p.party>=0||p.battle>=0)continue;
+                if(palace && EvacuateCourt(p))continue;
                 if(p.nursery && building==(int)Place.Nursery)p.nursery=false;
                 if(p.inside!=building && p.targetPlace!=building && !(p.shop==building&&p.onDuty))continue;
                 NoLongerBusy(p);
@@ -114,6 +140,7 @@ namespace Lune
                 HouseLodger(building);
                 return true;
             }
+            Recognise(builder,0,5);
             if(expansion)Data.newHomes++;
             else {Data.ruins&=~(1UL<<building);Data.rebuilt++;}
             var s=Shop(building);
@@ -124,6 +151,7 @@ namespace Lune
                 wallet.house=building;wallet.housing=wallet.formerHousing;wallet.evacuatedFrom=-1;
                 foreach(var p in Data.people)if(p.family==wallet.id)p.home=h.Door;
             }
+            if(building==(int)Place.Castle && King!=null)MoveToCourt(King);
             // Nobody may be left inside a rebuilt wall, including an actor whose destination was rubble.
             foreach(var p in Data.people)
             {
@@ -150,6 +178,18 @@ namespace Lune
                 if(occupied)p.pos=h.Door;
                 Spot target=!Town.Walkable(p.target,PassableSites)?h.Door:p.target;
                 if(p.Reached || !p.MoveTo(target,PassableSites))p.Stay();
+            }
+            if(building==(int)Place.Castle)
+            {
+                // During the siege guards can seek temporary shelter in town.
+                // When the barracks reopen, use the real route back to a bunk.
+                foreach(var p in active)
+                {
+                    if(!Soldier(p) || p.battle>=0 || p.party>=0 ||
+                       !(p.act==Intent.Sleep || p.act==Intent.Travel && p.plan==Intent.Sleep))continue;
+                    NoLongerBusy(p);
+                    CastleRoutine(p,Intent.Sleep);
+                }
             }
             var item=Note(Fact.Building,builder,expansion?$"{builder.name}たちが{h.name}を新築した。":$"{builder.name}たちが{h.name}を建て直した。");
             item.place=h.Door;

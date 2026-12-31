@@ -90,7 +90,7 @@ namespace Lune.Art
                     g.Pole(tip-Y(.217f),tip+Y(.144f),.153f,.048f,shade,5);
                 }
             }
-            Plot(P(-13.29f,0,13.71f),4.87f);
+            Plot(HasCourts?P(-9.27f,0,23.8f):P(-13.29f,0,13.71f),4.87f);
             Plot(P(-8.59f,0,18.07f),4.59f);
             for(int j=0;j<3;j++)Plot(P(-2.32f+4.8f*(j-1),0,19.68f),4.39f);
         }

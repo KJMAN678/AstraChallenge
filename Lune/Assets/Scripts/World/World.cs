@@ -77,6 +77,7 @@ namespace Lune
                     throw new ArgumentException("住人記録が不正です");
             }
             RestoreWorld();ValidateState();populationChanged=true;UpdatePopulation();
+            RestoreCourts();
             foreach(var p in Data.people)Town.RestoreYardPath(p,PassableSites);
             ArrangeStops();
             if(Pending>0)CancelRequests(true);
@@ -138,6 +139,7 @@ namespace Lune
             if(!Data.living)RunMarket();
             StepAdventures();
             TickTown();
+            if(IsRealm && Court.king>=0 && Interregnum && !Regency)PassCrown(PersonAt(Court.king));
             UpdatePopulation();
             if(Pending>0 && Now%4==0)PumpDecisions();
             CheckNewStops();

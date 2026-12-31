@@ -113,7 +113,7 @@ namespace Lune
             {
                 if(p.nextBirthday<=0)p.nextBirthday=p.born+YearTicks;
                 if(p.levels==null ||p.levels.Length!=8 || (uint)p.job>=8 || p.traits==null||p.traits.Length!=16 ||
-                   p.experience==null ||p.experience.Length!=8 ||(uint)p.act>(uint)Intent.Duel || (uint)p.species>6 ||(uint)p.dream>=Terms.Goals.Length || p.targetPlace>=Town.Houses.Length)
+                   p.experience==null ||p.experience.Length!=8 ||(uint)p.act>(uint)Intent.Watch || (uint)p.species>6 ||(uint)p.dream>=Terms.Goals.Length || p.targetPlace>=Town.Houses.Length)
                     throw new ArgumentException("住人のデータが読み込めません");
             }
         }

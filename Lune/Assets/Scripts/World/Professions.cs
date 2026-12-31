@@ -120,6 +120,7 @@ namespace Lune
         void PayForWork(Person p)
         {
             p.tasks++;p.lastWorkDay=Day;
+            if(p.royal && p.tasks%3==0)Recognise(p,p.job==Profession.Guard?2:0,p.job==Profession.Guard?0:1);
             int income=0;
             switch(p.job)
             {
@@ -145,7 +146,7 @@ namespace Lune
                     else income=12; // Repairs require no new ingot.
                     break;
                 case Profession.Merchant:
-                    if(p.army && IsRealm){income=12;Data.army.supplies=Math.Min(96,Data.army.supplies+2);break;}
+                    if(p.army && IsRealm){income=12;Restock(true,2);break;}
                     var shop=Shop(p.shop);
                     if(shop!=null)
                     {

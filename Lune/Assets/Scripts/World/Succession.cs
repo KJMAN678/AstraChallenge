@@ -6,12 +6,15 @@ namespace Lune
     public sealed partial class World
     {
         public bool IsContestant(Person p)=>p!=null && (Data.army.contenders.Contains(p.id)||Data.army.winners.Contains(p.id));
+        // A dependent cannot leave a guardian to take a place in the arena.
+        static bool ReadyBeast(Person p)=>p.age>=(p.form==BeastKind.Dragon?3:1);
+        static bool CanContest(Person p)=>p!=null && p.army && p.Alive && (p.IsCreature?ReadyBeast(p):p.Adult);
         public List<int> Candidates(int limit=4)
         {
             var candidates=new List<int>();
             foreach(var p in Data.people)
             {
-                if(p.army && p.Alive)candidates.Add(p.id);
+                if(CanContest(p))candidates.Add(p.id);
             }
             candidates.Sort((left,right)=>{
                 int order=Power(PersonAt(right)).CompareTo(Power(PersonAt(left)));
@@ -81,7 +84,7 @@ namespace Lune
         {
             var host=Data.army;
             if(Ruler!=null || host.duel>=0 || Now<host.nextDuel)return;
-            bool Out(int id)=>PersonAt(id)?.Alive!=true || !PersonAt(id).army;
+            bool Out(int id)=>!CanContest(PersonAt(id));
             host.contenders.RemoveAll(Out);host.winners.RemoveAll(Out);
             if(host.contenders.Count==1 && host.winners.Count>0)
             {

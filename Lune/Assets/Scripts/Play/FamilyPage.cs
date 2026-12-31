@@ -31,7 +31,28 @@ namespace Lune.Play
                 Text(relative.name,cx-bw*.5f+4,y+28,bw-8,34,size,Paper,1,1);
             }
             var mother=Get(p.mother);var father=Get(p.father);
-            if(mother==null && father==null)
+            bool former=previous>=0 && previous!=partner?.id;
+            if(p.Adopted)
+            {
+                int count=(mother!=null?1:0)+(father!=null?1:0)+p.adoptiveParents.Length;
+                float span=w-(former?147:0);
+                float gap=Math.Min(177,span/count);
+                float mid=Math.Clamp(centre,x+gap*count*.5f,x+span-gap*count*.5f);
+                float left=mid-gap*(count-1)*.5f;
+                Line(left,parentY+38,left+gap*(count-1),parentY+38,Faint,2);
+                Line(mid,parentY+38,mid,parentY+83,Faint,2);
+                if(mid!=centre)Line(mid,parentY+83,centre,parentY+83,Faint,2);
+                Line(centre,parentY+83,centre,selfY,Faint,2);
+                int column=0;
+                if(mother!=null)CardAt(mother,left+gap*column++,parentY,gap-9,"実母");
+                if(father!=null)CardAt(father,left+gap*column++,parentY,gap-9,"実父");
+                foreach(int id in p.adoptiveParents)
+                {
+                    var adopter=Get(id);
+                    CardAt(adopter,left+gap*column++,parentY,gap-9,adopter.female?"養母":"養父");
+                }
+            }
+            else if(mother==null && father==null)
                 Text("上の世代は記録されていません",x,parentY,w,59,14,Pale,1);
             else
             {
@@ -41,9 +62,8 @@ namespace Lune.Play
                 CardAt(father,centre+(mother!=null?110:0),parentY,174,"父");
             }
             children.Clear();
-            foreach(var child in World.Data.people)if(child.father==p.id||child.mother==p.id)children.Add(child.id);
-            if(previous>=0 && previous!=partner?.id)
-                CardAt(Get(previous),m+208,parentY,190,"以前の配偶者");
+            foreach(var child in World.Data.people)if(child.ChildOf(p.id))children.Add(child.id);
+            if(former)CardAt(Get(previous),p.Adopted?x+w-71:m+208,parentY,p.Adopted?142:190,"以前の配偶者");
             if(spouse)Line(m-99,selfY+37,m+99,selfY+37,Gold,2);
             if(children.Count>0)
             {
@@ -54,7 +74,7 @@ namespace Lune.Play
                 for(int i=0;i<count;i++)
                 {
                     var c=Get(children[offset+i]);
-                    if(!spouse || c.mother!=partner.id && c.father!=partner.id)shared=false;
+                    if(!spouse || !c.ChildOf(partner.id))shared=false;
                 }
                 float origin=shared?m:centre;
                 Line(origin,selfY+48,origin,childY-34,Faint,2);
@@ -64,7 +84,8 @@ namespace Lune.Play
                 {
                     float xx=from+i*gap;
                     Line(xx,childY-34,xx,childY,Faint,2);
-                    CardAt(Get(children[offset+i]),xx,childY,gap-10,"子");
+                    var child=Get(children[offset+i]);
+                    CardAt(child,xx,childY,gap-10,child.AdoptedBy(p.id)?"養子":"子");
                 }
             }
             else Text("子どもの記録はありません",x,childY,w,55,14,Pale,1);
