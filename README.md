@@ -202,16 +202,10 @@ open Builds/Lune.app
 
 [シミュレーション仕様](docs/SimSpec.md) ・ [企画時の開発プロンプト](docs/Astra6.3-game-prompt.md) ・ [開発記録](PROGRESS.md)
 
-## 紹介動画
+## 紹介動画(YouTube)
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/Tri8iH-e7Jg?si=lNf5Ihyaa01os4SH" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+<a href="https://www.youtube.com/watch?v=Tri8iH-e7Jg"><img src="./docs/images/Thumbnails/01-Life.jpg" alt="武具屋の店主がいない。戦士の冒険はどうなる？｜鐘の町リュネ ① 一本の鉄の剣" width=600px></a>
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/vm3Sn_WZPRg?si=p0TnEJtX9dVfGV5W" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+<a href="https://www.youtube.com/watch?v=vm3Sn_WZPRg"><img src="./docs/images/Thumbnails/02-Play.jpg" alt="見守る？ 夢を託す？ 国王に憑依する？｜鐘の町リュネ ② 町の歩き方" width=600px></a>
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/CVzSkMYhJAA?si=aUT7nMngu8UZ_89H" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-
-[!['武具屋の店主がいない。戦士の冒険はどうなる？｜鐘の町リュネ ① 一本の鉄の剣']('docs/images/Thumbnails/01-Life.jpg')]('https://www.youtube.com/watch?v=Tri8iH-e7Jg')
-
-[!['見守る？ 夢を託す？ 国王に憑依する？｜鐘の町リュネ ② 町の歩き方']('docs/images/Thumbnails/02-Play.jpg')]('https://www.youtube.com/watch?v=vm3Sn_WZPRg')
-
-[!['もし、一匹の狼が次の魔王になったら？｜鐘の町リュネ ③ ふたつの王冠']('docs/images/Thumbnails/03-Crowns.jpg')]('https://www.youtube.com/watch?v=CVzSkMYhJAA')
+<a href="https://www.youtube.com/watch?v=CVzSkMYhJAA"><img src="./docs/images/Thumbnails/03-Crowns.jpg" alt="もし、一匹の狼が次の魔王になったら？｜鐘の町リュネ ③ ふたつの王冠" width=600px></a>
