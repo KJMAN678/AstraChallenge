@@ -5,7 +5,8 @@ namespace Lune
 {
     public sealed partial class World
     {
-        public bool HasFrontier=>Data.scene==Scenario.Expedition || KingdomStory;
+        // A scripted dungeon expedition is independent of the two inhabited castles.
+        public bool HasFrontier=>Data.scene==Scenario.Expedition || LargeTown;
         public Company Party(Person p)=>p==null||p.party<0||p.party>=Data.companies.Count?null:Data.companies[p.party];
         public Encounter Fight(Person p)=>p==null||p.battle<0||p.battle>=Data.encounters.Count?null:Data.encounters[p.battle];
         public static bool Adventurer(Person p)=>p!=null && !p.army && p.CanWork && p.CanFight &&
@@ -23,7 +24,6 @@ namespace Lune
             return b;
         }
         int RandomInt(int lo,int hi)=>lo+Choose(hi-lo+1);
-        partial void SeedKingdom();
         partial void SeedRegion()
         {
             if(!HasFrontier)return;
@@ -32,13 +32,14 @@ namespace Lune
             SpawnBeast("月影",Town.Vault+new Spot(1.79f,.29f),4,true);
             SpawnBeast("霧尾",Town.Vault+new Spot(1f,-1.16f),2,true);
             SpawnBeast("白露",new Spot(19.71f,7.84f),1,false,Species.Wildlife);
-            if(IsRealm)SeedKingdom();
-            else if(Region>0)SeedTownship();
+            if(Region>0)SeedTownship();
         }
+        bool CanChallenge(Person p)=>IsRealm && (AutoAttack(false) && !TrucePending || p.dream==Dream.DefeatKing);
         public Company Gather(Person leader,Mission job)
         {
             if(leader==null||leader.party>=0||leader.battle>=0||!leader.CanFight)return null;
             if(job!=Mission.Raid && !Adventurer(leader))return null;
+            if(job==Mission.Castle && !CanChallenge(leader))return null;
             if(job==Mission.Raid && !leader.army)return null;
             return FormCompany(leader,job);
         }
@@ -56,6 +57,7 @@ namespace Lune
             if(party==null || party.stage!=Journey.Assemble || party.roster.Count>=4 || other==null ||
                !other.CanFight ||other.manual||other.battle>=0||other.party>=0||other.rescuing>=0 ||other.inside>=0)return false;
             if(party.mission==Mission.Raid?!other.army:!Adventurer(other))return false;
+            if(party.mission==Mission.Castle && !CanChallenge(other))return false;
             party.roster.Add(other.id);other.party=party.id;
             return true;
         }
@@ -72,6 +74,7 @@ namespace Lune
                 {
                     if(!Adventurer(p)||p.party>=0||p.rescuing>=0||p.battle>=0||p.manual||p.inside>=0||
                        p.hunger>.72f||p.tired>.73f || p.pos.Distance(leader.pos)>33 || p.act==Intent.Care)continue;
+                    if(party.mission==Mission.Castle && !CanChallenge(p))continue;
                     float ties=leader.partner==p.id?73:0;
                     BondRank(leader,p,ref ties);
                     if(phase==0 && ties<39)continue;
@@ -95,6 +98,7 @@ namespace Lune
             {
                 var p=PersonAt(id);
                 if(p==null ||!p.CanFight||p.battle>=0 || p.manual)return false;
+                if(group.mission==Mission.Castle && !group.royalOrder && !CanChallenge(p))return false;
             }
             group.stage=Journey.Going;
             if(group.mission==Mission.Castle)
@@ -111,8 +115,9 @@ namespace Lune
         static readonly Spot[] Formation={new Spot(-.47f,0),new Spot(-1.14f,-.68f),new Spot(-1.16f,.77f),new Spot(-1.94f,.05f)};
         void MoveParty(Company group)
         {
+            if(group.Pursuing)return; // The target moves, so FollowColumn sets the next leg.
             bool back=group.stage==Journey.Returning;
-            bool invading=group.mission==Mission.Raid;
+            bool invading=group.FromFort;
             int at=group.waypoint;
             Spot goal=at<0?(invading?(group.site>=0?Town.Door(group.site):Town.Concert):Town.At(Place.Guild)):Town.Waystones[Math.Min(at,Town.Waystones.Length-1)];
             int dir=invading==back?1:-1;
@@ -150,7 +155,7 @@ namespace Lune
         }
         partial void ConsiderQuest(Person p,ref bool handled)
         {
-            if(!HasFrontier)return;
+            if(!HasFrontier && p.dream!=Dream.DefeatKing)return;
             if(PrepareSupplies(p)){handled=true;return;}
             if(!Adventurer(p) || p.party>=0 || p.act==Intent.Care)return;
             if((!Data.living || Now<130*Hz) && p!=Hero)
@@ -158,7 +163,7 @@ namespace Lune
                 p.nextTrip=140*Hz;SetAct(p,Intent.Rest,3);handled=true;return;
             }
             Mission kind=(ExpeditionRisk(p,Mission.Dungeon).score<.533f || p.Level<3)?Mission.Woods:Mission.Dungeon;
-            if(IsRealm && Ruler!=null && (Now>=Data.army.nextChallenge ||
+            if(CanChallenge(p) && Ruler!=null && (Now>=Data.army.nextChallenge ||
                p.dream==Dream.DefeatKing && Now>=Data.army.nextChallenge-DayTicks*3) &&
                (p.Level>=6 || p.dream==Dream.DefeatKing || p.courage>.76f && Choose(3)==0) &&
                (Day==0 || ExpeditionRisk(p,Mission.Castle).score>=.48f))
@@ -180,6 +185,7 @@ namespace Lune
         void Disband(Company c,bool lost=false)
         {
             var leader=PersonAt(c.leader);
+            c.pursuit=0;
             c.stage=lost?Journey.Lost:Journey.Complete;
             foreach(int id in c.roster)
             {
@@ -206,7 +212,8 @@ namespace Lune
         void WalkCompany(Company c)
         {
             if(c.stage==Journey.Complete||c.stage==Journey.Lost||c.stage==Journey.Assemble||c.stage==Journey.Engage)return;
-            bool raiding=c.mission==Mission.Raid;
+            if(c.Pursuing){FollowColumn(c);return;}
+            bool raiding=c.FromFort;
             if(c.stage==Journey.Rest)
             {
                 if(Now<c.wake)return;
@@ -280,6 +287,15 @@ namespace Lune
         void ContinueTrip(Company group,bool won,bool fled)
         {
             if(group==null || group.stage!=Journey.Engage)return;
+            // Resolve the entire battle before honouring a recall. A chase
+            // ends here as well, so it cannot turn into a siege or grant loot.
+            if(group.recalled || group.Pursuing)
+            {
+                if(group.alarm){StandDown(group);group.alarm=false;}
+                if(!won && !fled)Disband(group,true);
+                else ReturnFromField(group);
+                return;
+            }
             if(group.mission==Mission.Raid)
             {
                 if(group.waypoint>=0 && won && !fled)

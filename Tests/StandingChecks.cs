@@ -196,7 +196,10 @@ static partial class Program
         var w=new World(Scenario.Village);
         w.Data.living=true;
         var place=Town.Seats[2];
-        foreach(var p in w.Living)
+        // Only the original fifteen are in this crowd. Wildlife and dragon
+        // keepers have their own movements at the other end of the map.
+        const int crowd=15;
+        foreach(var p in w.Living.Take(crowd))
         {
             p.ClearApproach();p.pos=place;p.onDuty=false;
             w.SetAct(p,Intent.Play,40);
@@ -206,7 +209,7 @@ static partial class Program
         var copy=Clone(w);
         Check(copy.Now==0 && copy.Data.rng==rng && copy.Hero.Ground.Distance(place)<.001f,
             "restore a pre-spacing save before the first frame");
-        var feet=copy.Living.Select(p=>p.Ground).ToArray();
+        var feet=copy.Living.Take(crowd).Select(p=>p.Ground).ToArray();
         for(int i=0;i<feet.Length;i++)
         {
             Check(Town.Walkable(feet[i]) && Town.RoomToStand(feet[i]) && copy.PersonAt(i).next==40*World.Hz,
@@ -215,7 +218,7 @@ static partial class Program
         }
         var reopened=Clone(copy);
         Tick(reopened,2);
-        Check(reopened.Living.All(p=>p.Ground.Distance(feet[p.id])<.001f),"restoring never redistributes a settled crowd");
+        Check(reopened.Living.Take(crowd).All(p=>p.Ground.Distance(feet[p.id])<.001f),"restoring never redistributes a settled crowd");
         // Simultaneous orders, cancellation en route, release of an empty seat.
         w=new World(Scenario.Village);w.Data.living=true;
         foreach(var p in w.Living){p.ClearApproach();w.SetAct(p,Intent.Rest,50);}

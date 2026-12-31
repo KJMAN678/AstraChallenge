@@ -5,6 +5,8 @@ namespace Lune
 {
     public enum BeastKind { Wolf, Dragon, Wing, Hearth }
     public enum Posting { Free, Defend }
+    // A missing field in an older save deserializes to zero.
+    public enum AttackPolicy { StoryDefault, Off, On }
     public sealed partial class Person
     {
         // A title is independent of one's occupation. Lineage is inherited through either parent.
@@ -16,6 +18,7 @@ namespace Lune
     }
     [Serializable] public sealed class Briefing
     {
+        public AttackPolicy attacks;
         public int chair=-1, speaker=-1, pupil=-1;
         public long called=-1, seated=-1, next, instructedUntil, marchAfter;
         public int beat, meetings, victories, setbacks, military=50, militiaMeals, reliefMeals;
@@ -29,6 +32,8 @@ namespace Lune
         public bool founded;
         public int king=-1, captain=-1, founder=-1, sovereigns, dragon=-1, keeper=-1, hatchling=-1;
         public long crack=-1, nextEgg, royalInvitation, blackInvitation;
+        public long nextTruce;
+        public int refusals;
         public int stores=48;
         public Briefing royal=new Briefing(), black=new Briefing();
         internal Court CopyForSave()
@@ -85,32 +90,28 @@ namespace Lune
             if(!IsRealm)return;
             if(!Court.founded)
             {
-                // v0.9 populated both of these hilltops with scenery. Keep every resident and ID.
-                foreach(var p in Data.people)
-                {
-                    bool blocked=!Town.Walkable(p.pos,PassableSites);
-                    if(blocked)p.pos=Town.Nearest(p.pos,12,PassableSites);
-                    if(blocked || !p.Reached && Town.CourtAt(p.target,PassableSites)!=null)
-                    {
-                        p.Stay();
-                        if(p.Alive && !p.manual && p.battle<0 && p.party<0)SetAct(p,Intent.Rest,1);
-                    }
-                }
-                FoundCourts(false);
+                // The old hilltops were scenery. Keep every resident and ID.
+                RepairBlockedRoutes();
+                // The larger worlds already had an army before castle interiors
+                // existed. Respect an empty throne and any succession in progress.
+                if(LargeTown)FoundCourts(active.Find(Soldier),null,null,true);
+                else SeedKingdom(true);
                 Data.stopsAssigned=false;
             }
             bool Id(int id)=>id==-1 || (uint)id<(uint)Count;
-            bool Valid(Briefing b)=>b!=null && Id(b.chair) && Id(b.speaker) && Id(b.pupil) &&
+            bool Valid(Briefing b)=>b!=null && (uint)b.attacks<=(uint)AttackPolicy.On && Id(b.chair) && Id(b.speaker) && Id(b.pupil) &&
                 b.military>=0 && b.military<=100 && b.protectedStores>=0 && b.seated<=Now &&
                 b.called<=Now && (b.called<0 || b.chair>=0 && b.speaker>=0);
             if(!Id(Court.king)|| !Id(Court.captain)|| !Id(Court.founder)||!Id(Court.dragon)||!Id(Court.keeper)||
-               !Id(Court.hatchling) || Court.stores<0 || !Valid(Court.royal) || !Valid(Court.black))
+               !Id(Court.hatchling) || Court.stores<0 || !Valid(Court.royal) || !Valid(Court.black) ||
+               Court.nextTruce<0 || (uint)Court.refusals>12 || TrucePending!=(Court.refusals>0) ||
+               TrucePending && (Court.nextTruce<=Now || Court.nextTruce-Now>TruceInterval || AutoAttack(true)==AutoAttack(false)))
                 throw new ArgumentException("城の記録が不正です");
             foreach(var p in Data.people)
                 if(!Id(p.gathering) || (uint)p.form>(uint)BeastKind.Hearth || (uint)p.posting>(uint)Posting.Defend ||
                    p.commandMerit<0 || p.civilMerit<0)throw new ArgumentException("城の役目が不正です");
         }
-        void FoundCourts(bool fresh)
+        void FoundCourts(Person guard,Person keeper,Person wolf,bool restoring)
         {
             var area=CastlePlan.Royal;
             var s=Court;
@@ -118,12 +119,14 @@ namespace Lune
             var king=AddResident("エドガル",43,Profession.Warrior,Species.Human,false,area.Chair,0,486,Dream.Protect);
             s.founder=s.king=king.id;s.sovereigns=1;
             king.royal=true;king.empathy=.80f;king.courage=.62f;
+            // Leave the one sword in the four shop openings to Leon and Lila.
+            if(MarketStory)king.hasSword=king.equipped=true;
             king.levels[(int)king.job]=7;king.nextTrip=Now+YearTicks;
             var spouse=AddResident("リゼット",38,Profession.Mage,Species.Human,true,area.quarters+new Spot(-.66f,-.5f),0,0,Dream.Family,king.id);
             king.spouse=king.partnerInLove=spouse.id;spouse.spouse=spouse.partnerInLove=king.id;
             Link(king,spouse,93);
             Person elder=null;
-            if(fresh && Data.scene==Scenario.Legacy)LegacyOpening(king,spouse);
+            if(!restoring && Data.scene==Scenario.Legacy)LegacyOpening(king,spouse);
             else
             {
                 elder=AddResident("アリシア",15,Profession.Guard,Species.Human,true,area.Guest,0,0,Dream.Protect,king.id);
@@ -139,7 +142,8 @@ namespace Lune
             var captain=AddResident("ヴァルター",46,Profession.Guard,Species.Human,false,area.Speaker,0,124,Dream.Protect);
             s.captain=captain.id;captain.levels[(int)captain.job]=8;captain.diligence=.9f;
             captain.equipped=captain.hasSword=true;
-            Link(captain,king,82);if(elder!=null)Link(captain,elder,45);Link(king,PersonAt(5),62);
+            Link(captain,king,82);if(elder!=null)Link(captain,elder,45);
+            if(guard!=null)Link(king,guard,62);
             Person ResidentBeast(string name,string kind,BeastKind form,Spot pos,int level)
             {
                 var b=SpawnBeast(name,pos,level,true);
@@ -154,15 +158,17 @@ namespace Lune
             DivideFood(false,50);DivideFood(true,80);
             s.royal.next=Now+Hz*36;s.royalInvitation=Now+Hz*25;s.blackInvitation=Now+Hz*15;
             s.nextEgg=Now+Hz*48;
-            if(fresh)
+            if(keeper!=null)
             {
                 var lord=Ruler;
                 lord.pos=CastlePlan.Black.throne;lord.Stay();lord.Face(CastlePlan.Black.gate);
-                var keeper=PersonAt(23);
                 Link(keeper,dragon,86);Link(lord,dragon,67);
-                var guard=PersonAt(5);guard.pos=area.training;guard.Stay();
-                var wolf=PersonAt(26);wolf.pos=CastlePlan.Kennel;wolf.Stay();
+                wolf.pos=CastlePlan.Kennel;wolf.Stay();
                 keeper.pos=KeeperMark;keeper.Stay();keeper.Face(CastlePlan.Nest);
+            }
+            if(!restoring)
+            {
+                if(guard!=null){guard.pos=area.training;guard.Stay();}
                 if(Data.scene==Scenario.Council)CallCouncil(false);
                 if(Data.scene==Scenario.Hatchling)PrepareNest(true);
             }

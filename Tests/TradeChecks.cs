@@ -7,7 +7,7 @@ static partial class Program
     {
         var w=new World(Scenario.Village);
         var h=w.Hero;var smith=w.PersonAt(3);var guard=w.PersonAt(5);var s=w.Data.shop;
-        Check(w.Count==15,"15 distinct residents");
+        Check(w.Count==35 && w.PersonAt(14).name=="アラン" && w.King.id>=15,"15 village residents plus castle households");
         foreach(var p in w.Data.people)
             Check(Town.Walkable(p.pos)&&Town.Walkable(p.home),"placed on walkable paths "+p.name+" at "+p.pos+" / "+p.home);
         guard.family=h.family;

@@ -14,16 +14,16 @@ namespace Lune.Art
             Clay=0xbd5c34, Brick=0x95432c, Oxblood=0x922927, Ivory=0xffe6b1, Shadow=0x33292b;
         readonly Seed r;
         public readonly int Region;
-        public readonly bool HasCourts;
+        public bool HasCourts=>Region==0;
         readonly Landmark identity;
         readonly Palette palette;
         Geo terrain, leaves, glow, water, streams, detail;
         public readonly List<Piece> masks=new List<Piece>();
         readonly List<Piece> glints=new List<Piece>();
         Piece rack, bell, awning;
-        public Village(int region=0,bool courts=false)
+        public Village(int region=0)
         {
-            Region=region;HasCourts=courts && region==0;identity=World.Signature(region);
+            Region=region;identity=World.Signature(region);
             r=new Seed(37373+region*44711);palette=new Palette(region);
             terrain=Add("Riverside").mesh;
             leaves=Add("Leaves",Surface.Canopy).mesh;
@@ -118,8 +118,7 @@ namespace Lune.Art
         void LayGround()
         {
             // Wide turf banks and a gently irregular apron of individually bevelled limestone setts.
-            terrain.Box(P((-65+Town.NearBank)*.5f,-.84f,6),65+Town.NearBank,1.56f,110,0x859044);
-            terrain.Box(P((105+Town.FarBank)*.5f,-.84f,6),105-Town.FarBank,1.56f,110,0x789341);
+            Valley();
             var road=Add("Flagstones").mesh;
             for(int row=-24;row<37;row++)
             {

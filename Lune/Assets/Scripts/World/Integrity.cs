@@ -35,7 +35,7 @@ namespace Lune
                 var e=Data.journal[i];
                 Require(e!=null && e.id==i+1 && e.time>=latest && e.time<=Now && !string.IsNullOrEmpty(e.line) &&
                     (uint)e.who<Count && Reference(e.other) && Reference(e.third) && ValidPoint(e.place) &&
-                    (uint)e.fact<=(uint)Fact.Adoption && (e.participants==null || ValidMembers(e.participants)),"出来事");
+                    (uint)e.fact<=(uint)Fact.Truce && (e.participants==null || ValidMembers(e.participants)),"出来事");
                 latest=e.time;
             }
             foreach(var p in Data.people)
@@ -89,7 +89,8 @@ namespace Lune
             {
                 var c=Data.companies[i];
                 Require(c!=null && c.id==i && c.roster!=null && c.roster.Count>0 && c.roster.Count<=4 &&
-                    ValidMembers(c.roster) && c.roster.Contains(c.leader) && PlaceId(c.site),"一行");
+                    ValidMembers(c.roster) && c.roster.Contains(c.leader) && PlaceId(c.site) &&
+                    (uint)c.pursuit<=Count && (!c.Pursuing || !c.roster.Contains(c.pursuit-1)),"一行");
             }
             for(int i=0;i<Data.encounters.Count;i++)
             {

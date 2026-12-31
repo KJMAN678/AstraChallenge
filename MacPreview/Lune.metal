@@ -53,7 +53,7 @@ vertex Raster shapeVert(uint id [[vertex_id]], const device Vertex* v [[buffer(0
     o.color=float3((tint>>16)&255,(tint>>8)&255,tint&255)/255;
     float3 d=o.world-u.target.xyz;
     o.screen=2*float2(dot(d,u.horizontal.xyz)/u.horizontal.w, dot(d,u.vertical.xyz)/u.vertical.w);
-    o.position=float4(o.screen,.5f+dot(d,cross(u.horizontal.xyz,u.vertical.xyz))/160,1);
+    o.position=float4(o.screen,.5f+dot(d,cross(u.horizontal.xyz,u.vertical.xyz))/max(160.f,2*u.vertical.w+32.f),1);
     return o;
 }
 float obscured(float3 w,float3 n,depth2d<float> shadow, constant Uniforms& u) {

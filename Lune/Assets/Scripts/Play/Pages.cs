@@ -16,7 +16,7 @@ namespace Lune.Play
         static readonly string[] sceneTitles={"鐘の広場","店主の外出","足りない旅費","最後の一本","十五人の暮らし","月白の地下回廊","リュネ王国","黒曜の継承戦","王都と五つの町","星渡りの大陸","小さな手","教会の灯","噴水前の三つの輪","大剣の稽古","王女と軍議卓","黒曜城の初鳴き","王家を継ぐ子"};
         static readonly string[] sceneSub={
             "戦士と、噴水のそばの旧友。","武具店のリラはまだ白鹿亭の中。","手元は35G。あと45G足りない。","欲しかった剣が売り切れていた。",
-            "家族、商い、それぞれの一日。","森から遺跡へ。二人の初めての旅。","75の命と、黒曜城から迫る魔王軍。","狼と魔法使いが次の王位を争う。",
+            "町の十五人と、二つの城の一日。","森から遺跡へ。二人の初めての旅。","75の命と、黒曜城から迫る魔王軍。","狼と魔法使いが次の王位を争う。",
             "400の命。各地の市をつなぐ交易路。","1,200の命。16の町に広がる暮らし。",
             "鍛冶屋の家に新しい命。兄になったルカ。","蘇生まであと21G。レオンはどうする？",
             "ロッコの曲芸に、ルカが目を輝かせる。","訓練人形を前に、レオンが大剣を振る。",
@@ -88,14 +88,15 @@ namespace Lune.Play
             Tool("操作",Button.Guide);
         }
 
-        void Sheet(string title,string subtitle,float width,float height,Mark icon=Mark.Book)
+        void Sheet(string title,string subtitle,float width,float height,Mark icon=Mark.Book,bool? attackSide=null)
         {
             float w=pageW=Math.Min(W-34,width),h=pageH=Math.Min(H-28,height);
             float x=pageX=(W-w)/2,y=pageY=(H-h)/2;
             Rect(0,0,W,H,Night,0,.28f);
             Card(x,y,w,h);
             Icon(icon,x+35,y+35,Gold,12);
-            Text(title,x+60,y+17,w-130,34,23,Paper,0,2);
+            Text(title,x+60,y+17,w-(attackSide.HasValue?410:130),34,23,Paper,0,2);
+            if(attackSide.HasValue)subtitle=AttackSwitch(attackSide.Value,x+w-237,y+15,subtitle);
             Text(subtitle,x+27,y+55,w-58,24,14,Pale);
             bool hover=Area(x+w-56,y+13,42,42,Button.Close);
             Dot(x+w-35,y+34,16,hover?Smoke:Night);
@@ -105,7 +106,7 @@ namespace Lune.Play
         void ScenePicker()
         {
             int count=ScenarioCount;
-            Sheet("物語を始める","気になる場面から、住人たちの一日を眺めてみましょう。",845,693,Mark.Leaf);
+            Sheet("物語を始める","M で両城を訪ねられます。自動攻撃の初期設定は、開始後も王家（R）と魔王軍（K）で変更できます。",845,693,Mark.Leaf);
             int rows=(count+1)/2;
             float w=(pageW-60)*.5f,step=(pageH-118)/rows;
             for(int i=0;i<count;i++)
@@ -117,7 +118,9 @@ namespace Lune.Play
                 bool current=World.Data.scene==(Scenario)i;
                 Rect(x,y,w,step-7,hover?Smoke:current?Jade:Night,8);
                 Text((i+1).ToString("00"),x+7,y,43,step-7,17,Gold,1,2);
-                Text(sceneTitles[i],x+59,y+4,w-97,step*.46f,17,Paper,0,1);
+                Text(sceneTitles[i],x+59,y+4,w-194,step*.46f,17,Paper,0,1);
+                bool attack=Lune.World.DefaultAutoAttack((Scenario)i);
+                Text(attack?"自動攻撃 ON":"自動攻撃 OFF",x+w-134,y+4,94,step*.46f,12,attack?Gold:Mint,2,1);
                 Text(sceneSub[i],x+59,y+step*.45f,w-72,step*.39f,13,Pale);
                 Icon(Mark.Diamond,x+w-24,y+step*.27f,hover||current?Gold:Faint,7);
             }
@@ -153,7 +156,7 @@ namespace Lune.Play
             }
             Row("画面端に少し留まる","日時、速度、住人、年表を開く");
             Row("右クリック / Control＋左","追跡、夢、憑依、人生記録、お気に入り");
-            Row("左ドラッグ / ホイール","カメラを動かす / 拡大・縮小");
+            Row("左ドラッグ / ホイール","カメラを動かす / 拡大・縮小。最も引くと全景");
             Row("左クリック","選んだ人物のつぶやきに耳を傾ける");
             Row("憑依中の左クリック","地面で移動、人に話しかける、店主から剣を買う");
             Row("Esc","メニューを閉じる / 憑依を解除する");
@@ -163,7 +166,7 @@ namespace Lune.Play
             if(World.Towns.Count>1)Row("B","広域図で町の移動・交易の記録を確認");
             if(World.IsRealm)
             {
-                Row("R / K / T","王家と継承 / 魔王軍 / テイマーと相棒");
+                Row("R / K / T","王家 / 魔王軍 / テイマー　各陣営で自動攻撃を切替");
                 Row("国王・魔王に憑依中","M で軍議卓へ移動し、卓をクリックして指示する");
             }
             if(Music.Enabled)Row("V / U","音楽・試聴 / 消音・解除");
@@ -270,9 +273,12 @@ namespace Lune.Play
             {
                 V target=FollowPoint(tracked);
                 float s=dt==0?1:1-(float)Math.Exp(-dt*(9+clock.Rate*2));
+                if(watchChase!=null)target=FramePursuit(target,s);
+                target=Camera.TrackingTarget(target);
                 Camera.focus=V.Lerp(Camera.focus,target,s);
                 if(V.Distance(Camera.focus,target)>Camera.height*3)Camera.focus=target;
             }
+            else watchChase=null;
             look=tracked==null?(Spot?)null:World.RescuePending(tracked)?RescueCart.Position(World,tracked):Indoors.At(tracked);
             // At the chapel the party and litter should remain in sight even after a drag.
             var porch=Town.At(Place.Church);

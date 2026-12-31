@@ -80,7 +80,7 @@ namespace Lune
                 var home=Wallet(p);
                 if(home.evacuatedFrom>=0 || home.housing==Housing.Lodging)return false;
             }
-            bool small=!KingdomStory;
+            bool small=!LargeTown;
             if(residents>=(small?9:41) && (children>=(small?1:6) || residents>=(small?15:67)))return false;
             int available=EmptyHouse();
             if(available<0)return false;

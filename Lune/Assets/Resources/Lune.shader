@@ -13,7 +13,7 @@ Shader "Lune/Painted Stone"
         Cull Off
         CGINCLUDE
         #include "UnityCG.cginc"
-        float _Surface, _WorldSeconds;
+        float _Surface, _WorldSeconds, _EyeDistance;
         float4 _DayTone, _Market, _Climate, _Tracked, _Lights[8];
         float3 Wiggle(float3 p)
         {
@@ -146,7 +146,7 @@ Shader "Lune/Painted Stone"
                     color=color*.201+base*(dark+float3(.88,.356,.096)*gold+float3(.09,.56,.86)*blue);
                 }
                 if(material==15)color=base*(1.35+.24*sin(3.37*t+w.x+.31*w.z))+float3(.021,.04,.061);
-                float dist=dot(w-_WorldSpaceCameraPos,-eye)-46;
+                float dist=dot(w-_WorldSpaceCameraPos,-eye)-_EyeDistance;
                 color=lerp(color,lerp(float3(.12,.21,.34),float3(.83,.855,.81),day),
                     saturate((dist-2)*.011+length(i.screen)*.016));
                 color*=1-.045*dot(i.screen,i.screen);

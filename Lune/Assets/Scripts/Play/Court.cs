@@ -16,7 +16,7 @@ namespace Lune.Play
             var duel=h.duel>=0?World.Data.encounters[h.duel]:null;
             string coronation=duel!=null?Get(duel.left[0]).name+" と "+Get(duel.right[0]).name+" が決闘中":
                 h.contenders.Count>0?"次の決闘を準備中":"玉座は空いています";
-            Sheet("黒曜城の魔王軍",$"所属 {number}　　備蓄 {h.supplies}　　遠征 {h.attacks}回　　魔王交代 {h.crowns}回",806,651,Mark.Diamond);
+            Sheet("黒曜城の魔王軍",$"所属 {number}　　備蓄 {h.supplies}　　遠征 {h.attacks}回　　魔王交代 {h.crowns}回",806,651,Mark.Diamond,true);
             float x=pageX+26,y=pageY+106,w=pageW-52;
             Rect(x,y,w,76,Jade,8);
             Text(king==null?"王位のゆくえ":"魔王　"+king.name,x+19,y+6,w-174,33,18,Gold,0,1);

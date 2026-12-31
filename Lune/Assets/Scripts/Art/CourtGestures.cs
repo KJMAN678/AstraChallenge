@@ -7,6 +7,30 @@ namespace Lune.Art
 {
     public sealed partial class Walker
     {
+        float SeatReach=>Clamp((size-.79f)/.21f);
+        float ThroneDepth=>.135f+.165f*SeatReach;
+        void RestOnThrone(int i,float weight,float greeting)
+        {
+            int side=2*i-1;
+            // Turn the knees and toes out together. Both heels clear the
+            // dais, with one boot slightly ahead of the other.
+            var sole=P(side*(.31f+.095f*SeatReach),0,(ThroneDepth+.113f+.025f*SeatReach+side*.017f)/size);
+            var start=Local(feet[i].position)-Y(.104f);
+            PlaceLeg(i,V.Lerp(start,sole,weight),side*(4+33*weight));
+
+            // Bend the elbows back so both forearms rest along the gold rails.
+            var rest=P((Village.ArmrestX-.024f)*side,1.106f-Village.RugTop,ThroneDepth-.145f+.019f*side)/size;
+            var hint=V.Lerp(P(side*.61f,-1,-.76f),P(side,-.02f-.18f*SeatReach,-.84f),weight);
+            PlaceArm(i,V.Lerp(Local(Palm(i)),rest,weight),elbowHint:hint);
+            // Pivot the forearm about the supported elbow when greeting a guest.
+            if(i==0 && greeting>0)
+            {
+                var raise=Rotation(0,-(50+23*SeatReach)*greeting*weight);
+                bracers[i].rotation=frame*raise*Q.Conjugate(frame)*bracers[i].rotation;
+                hands[i].Place(bracers[i],Y(-.266f));
+            }
+        }
+
         Piece baton;
         void MakeBaton()
         {

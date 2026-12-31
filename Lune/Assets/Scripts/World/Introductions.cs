@@ -6,6 +6,24 @@ namespace Lune
         // Ceiling can cost an extra tick on Mono when the product is widened.
         public const int PracticeTicks=128*Hz/10;
         const int ShowTicks=3235*Hz/100;
+        const int ChapelSeconds=140;
+
+        // Only autonomous marches wait for the opening. Life in the castles,
+        // defensive posts and direct orders remain available from the first tick.
+        internal bool OpeningUnderway=>Data.scene switch
+        {
+            Scenario.Council=>Now<CouncilSeconds*Hz,
+            Scenario.Chapel=>Now<ChapelSeconds*Hz,
+            Scenario.Succession=>Data.army.crowns==0,
+            Scenario.Hearth=>Now<14*Hz,
+            Scenario.Juggling=>Now<ShowTicks,
+            Scenario.Sparring=>Now<PracticeTicks,
+            Scenario.Hatchling=>Now<NestSeconds*Hz,
+            Scenario.Legacy=>Now<60*Hz,
+            Scenario.Expedition=>!Data.living || Party(Hero) is {mission:Mission.Dungeon} group &&
+                group.started<=45*Hz && Now<=group.due,
+            _=>!Data.living
+        };
 
         // Only the initial conditions are preset. The same rules handle every later choice.
         void SparringOpening()
@@ -74,7 +92,7 @@ namespace Lune
             priest.pos=Town.Nearest(porch+new Spot(1.59f,-.53f));
             BringToChurch(guard,Hero);
             Hero.Face(porch+new Spot(-1.5f,-.63f));priest.Face(Hero.pos);
-            SetAct(Hero,Intent.Rest,140,"あと"+MissingFee(guard)+"Gあれば、アランを救える。");
+            SetAct(Hero,Intent.Rest,ChapelSeconds,"あと"+MissingFee(guard)+"Gあれば、アランを救える。");
             SetAct(priest,Intent.Pray,160,"教会で待っています。");
             priest.onDuty=true;
             Hero.nextTrip=180*Hz;

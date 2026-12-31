@@ -132,7 +132,7 @@ namespace Lune
         static readonly List<Footprint> blocks=new List<Footprint>();
         static readonly List<Spot> corners=new List<Spot>();
         static readonly List<List<int>> visibility=new List<List<int>>();
-        static readonly Footprint Outdoor=new Footprint(-34,58,-30,42);
+        internal static readonly Footprint Outdoor=new Footprint(-34,58,-30,42);
         static Town()
         {
             blocks.Add(new Footprint(NearBank-.12f,FarBank+.12f,-40,BridgeZ-BridgeHalf+.28f));

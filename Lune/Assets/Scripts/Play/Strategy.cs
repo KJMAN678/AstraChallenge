@@ -73,7 +73,7 @@ namespace Lune.Play
             var briefing=World.Council(dark);
             string title=dark?"黒曜城の軍議":"リュネ城の軍議";
             Sheet(title+"　／　"+leader.name,
-                "隊員と任務を選び、地図の拠点をクリック。食料を配分して命令を確定します。   ·   軍議中は一時停止",1056,704,Mark.Diamond);
+                "隊員と任務を選び、地図の拠点をクリック。食料を配分して命令を確定します。   ·   軍議中は一時停止",1056,704,Mark.Diamond,dark);
             float x=pageX+25,y=pageY+105,w=pageW-50,h=pageH-304;
             float list=Math.Min(260,w*.28f),mapX=x+list+14,mapW=w-list-14;
             float cell=mapW/4;

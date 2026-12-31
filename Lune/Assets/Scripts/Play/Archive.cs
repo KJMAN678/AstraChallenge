@@ -14,6 +14,7 @@ namespace Lune.Play
     [Serializable] public sealed class Snapshot
     {
         public int version=1, selected=-1, following=-1, speed=1;
+        public bool watchingPursuit,overview;
         public double fraction;
         public State town;
         public List<State> others=new List<State>();
@@ -129,7 +130,7 @@ namespace Lune.Play
                 else s=ReadFrom(input);
             }
             if(s==null||s.version!=1 || s.town==null || s.town.version!=1 || s.town.tick<0 ||
-               !(s.zoom>=2 && s.zoom<=30) || !(s.fraction>=-.00001d && s.fraction<1) ||
+               !(s.zoom>=2 && s.zoom<=Art.Lens.MaxHeight) || !(s.fraction>=-.00001d && s.fraction<1) ||
                !(Math.Abs(s.x)<200 && Math.Abs(s.y)<100 && Math.Abs(s.z)<200) ||
                Array.IndexOf(Playback.Speeds,s.speed)<0)
                 throw new InvalidDataException("記録の形式が異なります");
@@ -147,7 +148,8 @@ namespace Lune.Play
         int pendingNew=-1;
         public Snapshot Snapshot()=>new Snapshot{
             town=World.Data,others=World.OtherTowns(),selected=selected,following=follow,
-            x=Camera.focus.X,y=Camera.focus.Y,z=Camera.focus.Z,zoom=Camera.height,
+            watchingPursuit=watchChase?.Pursuing==true && watchChase.leader==follow,
+            x=Camera.focus.X,y=Camera.focus.Y,z=Camera.focus.Z,zoom=Camera.height,overview=Camera.Overview,
             speed=clock.Rate,fraction=clock.Remainder
         };
         internal bool AutoSaving=>autoWrite!=null;
@@ -201,7 +203,10 @@ namespace Lune.Play
                 SetWorld(state.restored);autoTimer=0;
                 Select(Get(state.selected)?.id??-1);
                 follow=Get(state.following)?.id??-1;
+                if(state.watchingPursuit && World.Party(Get(follow)) is Company chase && chase.Pursuing && chase.leader==follow)
+                    watchChase=chase;
                 Camera.focus=P(state.x,state.y,state.z);Camera.height=state.zoom;
+                if(state.overview)Camera.ShowMap();
                 clock.Reset(state.fraction);clock.Rate=state.speed;
                 if(backup)Message("直前のバックアップから復元しました");
                 else if(!silent)Message("記録から再開しました");

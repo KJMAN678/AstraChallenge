@@ -25,13 +25,21 @@ namespace Lune
             if(slot>=0)Data.encounters[slot]=e;else Data.encounters.Add(e);
             foreach(int id in used)
             {
-                var p=PersonAt(id);p.battle=e.id;
+                var p=PersonAt(id);
+                var group=Party(p);
+                // During a chase, reserved formation slots may still be in
+                // motion. Begin melee at each actor's feet, not its waypoint.
+                if(p.HasApproach && group!=null && (group.Pursuing || group.recalled))
+                {
+                    p.pos=p.Ground;p.distance=p.WalkDistance;p.ClearApproach();
+                }
+                p.battle=e.id;
                 p.escaped=false;p.guarding=false;p.order=Order.Auto;p.enemy=p.castingAt=-1;
                 p.readyAt=Now+RandomInt(5,16);
                 p.onDuty=false;
                 SetAct(p,duel?Intent.Duel:Intent.Battle,0);
                 p.Face(PersonAt(Array.IndexOf(left,id)>=0?right[0]:left[0]).pos);
-                if(p.party>=0)Party(p).stage=Journey.Engage;
+                if(group!=null)group.stage=Journey.Engage;
             }
             var a=PersonAt(left[0]);var b=PersonAt(right[0]);
             Note(Fact.Clash,a,duel?$"王位を懸けて{a.name}と{b.name}が決闘を始めた。":
@@ -265,7 +273,8 @@ namespace Lune
                     }
                     else foreach(int id in e.left)if(PersonAt(id).hp>0)PersonAt(id).escaped=true;
                 }
-                SpreadCombatants(e);
+                // The runners already moved on their contact tick.
+                if(e.started<Now || Party(PersonAt(e.left[0]))?.Pursuing!=true)SpreadCombatants(e);
                 foreach(int id in e.left)DecideCombat(PersonAt(id),e.left,e.right,e);
                 foreach(int id in e.right)DecideCombat(PersonAt(id),e.right,e.left,e);
                 ResolveEncounter(e);

@@ -46,7 +46,7 @@ namespace Lune.Art
             if(bend.LengthSquared()<.00001f)bend=V.Cross(line,V.UnitX);
             return a+line*projection+V.Normalize(bend)*radius;
         }
-        V PlaceArm(int i,V goal,float open=0)
+        V PlaceArm(int i,V goal,float open=0,V? elbowHint=null)
         {
             int side=2*i-1;
             float x=side*(armour?.24f:woman?.194f:.214f);
@@ -55,7 +55,7 @@ namespace Lune.Art
             // Never lengthen the forearm to reach a prop.
             if(delta.LengthSquared()>.635f*.635f)goal=shoulder+V.Normalize(delta)*.635f;
             if(delta.LengthSquared()<.0121f)goal=shoulder+V.Normalize(delta+Z(.0001f))*.11f;
-            var pole=P(side*(.61f+open),-1,-.76f);
+            var pole=elbowHint??P(side*(.61f+open),-1,-.76f);
             var elbow=Joint(shoulder,goal,pole,.306f,.330f);
             var upper=sleeves[i];var lower=bracers[i];
             upper.position=Here(shoulder);upper.scale=size;

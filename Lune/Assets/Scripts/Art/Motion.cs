@@ -7,7 +7,7 @@ namespace Lune.Art
 {
     public sealed partial class Walker
     {
-        float yaw, walk, sit, interact, salutation, draw;
+        float yaw, walk, sit, thronePose, interact, salutation, draw;
         public float Facing=>yaw;
         public V Eye=>head.World(Z(.1f));
         public V Hip=>body.position;
@@ -28,8 +28,9 @@ namespace Lune.Art
             float t=(world.Now+fraction)/(float)World.Hz;
             if(p.age<3){PoseYoung(world,t,fraction);return;}
             if(baton!=null)baton.visible=false;
-            if(Performance(world,p,fraction,dt) || CourtGesture(world,p,fraction))return;
-            if((p.act==Intent.Rest || p.act==Intent.Play) && p.companion>=0 && Fans(world,p,fraction,dt))return;
+            if(Performance(world,p,fraction,dt) || CourtGesture(world,p,fraction) ||
+               (p.act==Intent.Rest || p.act==Intent.Play) && p.companion>=0 && Fans(world,p,fraction,dt))
+            {thronePose=0;return;}
             float strike=CombatMotion.Pulse(p,world.Now+fraction);
             float recoil=Clamp(1-(world.Now+fraction-p.hitAt)/6f);
             bool casting=p.battle>=0 && (wizard || p.job==Profession.Priest) && p.castingAt>=0;
@@ -39,8 +40,12 @@ namespace Lune.Art
             var court=world.IsRealm && !p.Walking?Town.CourtAt(p.Ground,world.PassableSites):null;
             bool atTable=court!=null && p.Ground.Distance(court.dining)<1.85f &&
                 (p.act==Intent.Eat || p.act==Intent.Mess || p.form==BeastKind.Hearth && p.act==Intent.Play);
-            bool throne=court!=null && (p==world.King || p==world.Ruler) && p.Ground.Distance(court.throne)<.24f &&
-                (p.act==Intent.Work || p.act==Intent.Audience);
+            // A ruler can already be seated when an audience begins. A
+            // zero-length trip to the same chair shouldn't make them stand.
+            bool throne=court!=null && p==(court.dark?world.Ruler:world.King) &&
+                p.Reached && p.battle<0 && p.Ground.Distance(court.throne)<.24f &&
+                (p.act==Intent.Work || p.act==Intent.Audience || p.act==Intent.Rest ||
+                 p.act==Intent.Manual || p.act==Intent.Travel);
             bool dining=atTable || p.inside>=0 && (p.act==Intent.Cook || p.act==Intent.Eat);
             bool hammer=p.act==Intent.Forge || p.act==Intent.Rebuild && p.Reached && p.job==Profession.Smith;
             bool usingSword=p.equipped && (p.act==Intent.Train || p.act==Intent.Battle || p.act==Intent.Duel);
@@ -51,6 +56,15 @@ namespace Lune.Art
             TurnTo(p.Walking?p.Facing:atTable?p.Ground.z>court.dining.z?180:0:throne||dining||sleeping?180:p.act==Intent.Forge?188:p.heading,dt);
             walk=Dampen(walk,p.Walking?1:0,17,dt);
             sit=Dampen(sit,reading||dining||throne?1:0,9,dt);
+            if(throne || thronePose>0)
+            {
+                thronePose=Dampen(thronePose,throne?1:0,10,dt);
+                if(thronePose<.001f || sleeping || p.battle>=0)thronePose=0;
+            }
+            float regal=Ease(thronePose);
+            // The invitation can precede the visitor's arrival by several seconds.
+            float greeting=throne && p.act==Intent.Audience && p.togetherUntil>world.Now
+                ?Window((world.Now-p.thoughtAt+fraction)/World.Hz,.1f,.76f,1.48f,2.38f):0;
             interact=Dampen(interact,paying?1:0,9,dt);
             salutation=Dampen(salutation,talking?1:0,7,dt);
             draw=Dampen(draw,equipped,12,dt);
@@ -63,12 +77,19 @@ namespace Lune.Art
             V root=Indoors.Root(p)+P(advance);
             root+=V.Transform(Z(strike*.16f-recoil*.109f),face);
             if(reading)root+=Z(.354f*sit);
-            if(throne)root+=P(0,.063f,.423f)*sit;
             if(atTable)root+=Y(.555f*(1-size)*sit);
             V InWorld(V d)=>root+V.Transform(d*size,face);
             float hip=.911f-.317f*sit-.039f*walk*(1+Cos(step*2))*.5f+.005f*breath;
+            if(regal>0)
+            {
+                // Shorter successors sit nearer the front edge of the same cushion.
+                var seat=(p.army?CastlePlan.Black:CastlePlan.Royal).throne;
+                root=V.Lerp(root,P(seat,Village.RugTop)+Z(ThroneDepth),regal);
+                hip+=((Village.ThroneCushionTop-Village.RugTop)/size+.083f-hip)*regal;
+                origin=root;frame=face;
+            }
             body.position=InWorld(P(.027f*Sin(step)*walk,hip,0));
-            body.rotation=face*Rotation(4*Sin(step)*walk,2*walk+interact*11+sit*4+breath*.73f+strike*11-recoil*9,2.2f*Sin(step)*walk);
+            body.rotation=face*Rotation(4*Sin(step)*walk,2*walk+interact*11+sit*4-13*regal+breath*.73f+strike*11-recoil*9,2.2f*Sin(step)*walk);
             body.scale=size;
             shade.position=root+Y(.002f);shade.scale=size;
             shade.visible=!sleeping && Math.Abs(p.Ground.x-8)>2.65f;
@@ -80,7 +101,7 @@ namespace Lune.Art
             wrap.visible=!sleeping && (!apron ||sit<.2f);
             book.visible=reading || studying;
             book.Place(body,P(0,.151f,.312f),Rotation(0,-24+2*breath));
-            shield.visible=p.equipped && !sleeping && !dining && !throne;
+            shield.visible=p.equipped && !sleeping && !dining && !throne && regal<.2f;
             shield.Place(body,P(-.22f,.118f,.042f),Rotation(2,39+walk*5*Cos(step),-3));
             sword.visible=p.hasSword&&(!p.equipped&&p.act==Intent.Fit||usingSword);
             for(int i=0;i<2;i++)
@@ -131,6 +152,7 @@ namespace Lune.Art
                 sleeves[i].Place(body,P(side*shoulder,.433f,0),Rotation(twist,up,outwards));
                 bracers[i].Place(sleeves[i],Y(-.306f),Rotation(0,elbow));
                 hands[i].Place(bracers[i],Y(-.266f),Rotation(0,7));
+                if(regal>0)RestOnThrone(i,regal,greeting);
             }
             sword.position=hands[1].World(Y(-.064f));sword.scale=size;
             float swingAmount=p.battle>=0?strike:.5f+.5f*Sin(t*4);

@@ -18,12 +18,14 @@ namespace Lune
     }
     public sealed partial class World
     {
-        // Standalone town stories are appended to the enum to preserve older saves.
-        bool KingdomStory=>(Data.scene>=Scenario.Kingdom && Data.scene<=Scenario.Continent) || Data.scene==Scenario.Chapel ||
+        // Every story has one capital. Only the larger settings start with the
+        // extra town households. Keep this distinction for pre-court saves too.
+        bool LargeTown=>(Data.scene>=Scenario.Kingdom && Data.scene<=Scenario.Continent) || Data.scene==Scenario.Chapel ||
             Data.scene==Scenario.Council || Data.scene==Scenario.Hatchling || Data.scene==Scenario.Legacy;
-        public bool IsRealm=>Region==0 && KingdomStory;
+        public bool IsRealm=>Region==0;
         public Person Ruler=>PersonAt(Data.army.ruler);
         public const int FirstKing=19, FirstWolf=25;
+        internal const string SilverWolf="銀嵐";
         static readonly int[] InitialHomes={19,26,27,28,29,30,31,32,33,34,35};
         static readonly Profession[] Trades={Profession.Priest,Profession.Smith,Profession.Warrior,Profession.Guard,
             Profession.Mage,Profession.Bard,Profession.Smith,Profession.Mage,Profession.Warrior,Profession.Guard,Profession.Bard};
@@ -45,10 +47,40 @@ namespace Lune
             p.food=2;
             return p;
         }
-        partial void SeedKingdom()
+        void StaffSmallCourt()
         {
-            var dario=PersonAt(11);
-            dario.pos=Town.Pens+new Spot(-.97f,-.23f);dario.Stay();SetGarrison(dario);
+            var castle=CastlePlan.Royal;
+            // Match the capital's depth of defence. With a four-person field
+            // party there is still a fifth guard (including the captain) at home.
+            void Post(string name,int age,Species race,bool female,Spot mark,int home,Dream goal)
+            {
+                if(FreeFloor(home)<0)home=Math.Max(0,EmptyHouse());
+                var guard=AddResident(name,age,Profession.Guard,race,female,mark,home,91,goal);
+                guard.hasSword=guard.equipped=true;
+            }
+            if(MarketStory)
+            {
+                // A fallen guard can still be carried to the church, even in
+                // the shop stories which previously only had three residents.
+                AddPriest(Town.At(Place.Church));
+                Post("カトリナ",27,Species.Human,true,castle.training,8,Dream.Protect);
+                Post("アラン",28,Species.Beastfolk,false,castle.gate+new Spot(.56f,1.27f),22,Dream.Family);
+            }
+            Post("ベルナール",32,Species.Dwarf,false,castle.Bed(2),31,Dream.Protect);
+            Post("イングリット",30,Species.Elf,true,castle.Seat(3),26,Dream.Mastery);
+        }
+        void SeedKingdom(bool restoring=false)
+        {
+            if(!LargeTown)StaffSmallCourt();
+            var guardOnDuty=active.Find(Soldier);
+            var dario=active.Find(IsKeeper);
+            var paddock=Town.Pens+new Spot(-.97f,-.23f);
+            if(dario==null)
+                dario=Veteran(MarketStory?"ダリオ":"オルガ",Species.Demon,Profession.Tamer,26,false,paddock,Dream.Mastery,5);
+            else if(!restoring)
+            {
+                dario.pos=paddock;dario.Stay();SetGarrison(dario);
+            }
             var king=Veteran("ザフィール",Species.Demon,Profession.Warrior,55,false,Town.Citadel,Dream.Protect,8);
             king.courage=.89f;king.empathy=.37f;king.traits[0]=king.hp=154;king.hasArmour=true;
             king.traits[2]=14;king.traits[3]=12;king.diligence=.78f;
@@ -56,17 +88,17 @@ namespace Lune
             var v=Veteran("セネカ",Species.Demon,Profession.Mage,39,true,Town.Arena+new Spot(1.4f,1.23f),Dream.Ruler,6);
             Veteran("ガスパル",Species.Dwarf,Profession.Warrior,29,false,Town.Pens+new Spot(1.2f,.16f),Dream.Mastery,5);
             var cleric=Veteran("ラミア",Species.Demon,Profession.Priest,41,true,Town.Den,Dream.Family,4);
-            Veteran("ネイ",Species.Demon,Profession.Tamer,20,true,Town.Pens+new Spot(.1f,.89f),Dream.Friends,5);
+            var keeper=Veteran("ネイ",Species.Demon,Profession.Tamer,20,true,Town.Pens+new Spot(.1f,.89f),Dream.Friends,5);
             var volunteer=Veteran("オルフ",Species.Human,Profession.Guard,24,false,Town.Arena+new Spot(-2,.11f),Dream.Ruler,5);
             Link(king,v,74);Link(dario,cleric,81);Link(volunteer,v,66);
-            var wolf=SpawnBeast("銀嵐",Town.Pens+new Spot(-2,.25f),9,true);
+            var wolf=SpawnBeast(SilverWolf,Town.Pens+new Spot(-2,.25f),9,true);
             wolf.traits[0]=wolf.hp=101;wolf.traits[2]=16;
             var shadow=SpawnBeast("宵闇",Town.Den+new Spot(-.67f,.42f),5,true);
-            TameInitially(dario,wolf);TameInitially(PersonAt(23),shadow);
+            TameInitially(dario,wolf);TameInitially(keeper,shadow);
             SpawnBeast("緋色",new Spot(43.21f,-5.92f),3,true);
             SpawnBeast("白夜",new Spot(42.26f,-2.76f),2,true);
-            SeedHouses();
-            FoundCourts(true);
+            if(LargeTown)SeedHouses();
+            FoundCourts(guardOnDuty,keeper,shadow,restoring);
             Note(Fact.Duty,king,$"{king.name}が黒曜城から領地を治めている。",v);
             if(Data.scene==Scenario.Succession)
             {

@@ -6,7 +6,7 @@ namespace Lune
     public enum Directive { Supply, Defend, Advance, StandDown }
     public sealed partial class Company
     {
-        public bool royalOrder;
+        public bool royalOrder,playerOrder;
     }
     public sealed partial class World
     {
@@ -132,24 +132,26 @@ namespace Lune
             if(!MayCommand(ruler) || OrderError(ruler.army,order,site,ids,military)!="")return false;
             bool dark=ruler.army;
             var b=Council(dark);
-            if(!Command(ruler,dark,order,site,ids,military))return false;
+            if(!Command(ruler,dark,order,site,ids,military,true))return false;
             b.reason="憑依中の指示";b.instructedUntil=Now+Hz*180;
             return true;
         }
-        bool Command(Person ruler,bool dark,Directive order,int site,IReadOnlyList<int> ids,int military)
+        bool Command(Person ruler,bool dark,Directive order,int site,IReadOnlyList<int> ids,int military,bool playerOrder=false)
         {
             var b=Council(dark);
             if(order==Directive.Advance)
             {
                 if(dark)
                 {
-                    if(LaunchRaid(site,ids)==null)return false;
+                    var raid=LaunchRaid(site,ids);
+                    if(raid==null)return false;
+                    raid.playerOrder=playerOrder;
                 }
                 else
                 {
                     var mission=site==Keep?Mission.Castle:site==Ruins?Mission.Dungeon:Mission.Woods;
                     var team=FormCompany(PersonAt(ids[0]),mission);
-                    team.royalOrder=true;
+                    team.royalOrder=true;team.playerOrder=playerOrder;
                     for(int i=1;i<ids.Count;i++){team.roster.Add(ids[i]);PersonAt(ids[i]).party=team.id;}
                     foreach(int id in ids){PersonAt(id).food+=2;ClearPost(PersonAt(id));}
                     UseStores(false,DispatchCost(false,order,ids.Count),false);

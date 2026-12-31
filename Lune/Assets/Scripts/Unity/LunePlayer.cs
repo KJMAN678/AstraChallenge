@@ -237,7 +237,14 @@ namespace Lune.Player
         {
             Lens lens=game.Camera;
             eye.orthographicSize=lens.height*.5f;
-            eye.transform.SetPositionAndRotation(Map(lens.focus-Lens.Forward*46),Map(Lens.Orientation));
+            // The near edge of the ground moves towards the camera as the
+            // orthographic view widens. Keep fog relative to the focal plane.
+            float distance=lens.EyeDistance;
+            eye.transform.SetPositionAndRotation(Map(lens.focus-Lens.Forward*distance),Map(Lens.Orientation));
+            eye.farClipPlane=Math.Max(150,2*distance+12);
+            float shadows=Math.Max(84,2*distance-8);
+            if(QualitySettings.shadowDistance!=shadows)QualitySettings.shadowDistance=shadows;
+            Shader.SetGlobalFloat("_EyeDistance",distance);
             sun.transform.rotation=Quaternion.LookRotation(-Map(game.Sun),Vector3.up);
             Shader.SetGlobalFloat("_WorldSeconds",game.Seconds);
             Shader.SetGlobalVector("_DayTone",new Vector4(game.Daylight,game.Amber,game.Wet,0));

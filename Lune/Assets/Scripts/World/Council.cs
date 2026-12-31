@@ -165,7 +165,7 @@ namespace Lune
             if(dark)
             {
                 Data.army.verdict=assessment.ToString();
-                if(assessment.margin+Math.Round((experience+trust*advice)*32+trust*18)>=0 && ids.Count>=2 &&
+                if(AutoAttack(true) && !TrucePending && !OpeningUnderway && assessment.margin+Math.Round((experience+trust*advice)*32+trust*18)>=0 && ids.Count>=2 &&
                    Portions(Stores(true),military)>=18 && !Data.abandoned)
                 {
                     order=Directive.Advance;
@@ -181,7 +181,9 @@ namespace Lune
             {
                 var danger=Data.companies.Find(c=>c.mission==Mission.Raid && c.stage==Journey.Going);
                 if(danger!=null)site=danger.site;
-                else if(!joint && ambition>.64f && Stores(false)>15 && ids.Count>=3 && Now>=b.marchAfter)
+                // In story 15 this decision is the point of the opening itself.
+                else if(AutoAttack(false) && !TrucePending && (!OpeningUnderway || Data.scene==Scenario.Council) && !joint && ambition>.64f &&
+                        Stores(false)>15 && ids.Count>=3 && Now>=b.marchAfter)
                 {
                     order=Directive.Advance;
                     site=ambition>.85f && Ruler!=null && Now>=Data.army.nextChallenge?Keep:ambition>.75f?Ruins:Field;
@@ -204,7 +206,7 @@ namespace Lune
                 var b=Council(dark);
                 if(b.Active){HearCouncil(dark);return;}
                 if(b.instructedUntil>Now || Now<b.next)return;
-                if(dark && (Now<Data.army.nextCouncil-44*Hz || Now<Data.army.occupiedUntil))return;
+                if(dark && (OpeningUnderway || Now<Data.army.nextCouncil-44*Hz || Now<Data.army.occupiedUntil))return;
                 if(!CallCouncil(dark))b.next=Now+10*Hz;
             }
             Meet(false);Meet(true);

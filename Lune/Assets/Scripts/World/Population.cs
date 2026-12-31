@@ -5,7 +5,10 @@ namespace Lune
 {
     public sealed partial class World
     {
-        public bool IsTown=>Data.scene>=Scenario.Village;
+        bool MarketStory=>Data.scene<Scenario.Village;
+        // Once a short market opening ends, its residents also need ordinary
+        // vacancies, housing and new neighbours to recover from casualties.
+        public bool IsTown=>!MarketStory || Data.living;
         public int Count=>Data.people.Count;
         static readonly string[] GivenNames={
             "ツバキ","ノア","ヤン","ヘレナ","リュカ","カスパル","エダ","オリバー","イリス","アデル",
@@ -60,6 +63,12 @@ namespace Lune
             SetAct(p,Intent.Rest,Random(.1f,4.5f));p.Face(Town.Fountain);
             return p;
         }
+        void AddPriest(Spot position)
+        {
+            int home=FreeFloor(23)>=0?23:Math.Max(0,EmptyHouse());
+            var priest=AddResident("アデルバート",51,Profession.Priest,Species.Human,false,position,home,110,Dream.Protect);
+            priest.levels[(int)Profession.Priest]=6;Learn(priest);
+        }
         partial void InitialiseWorld()
         {
             if(Region>0)
@@ -72,10 +81,9 @@ namespace Lune
             Decorate(Hero);Decorate(Seller);Decorate(Mage);
             Seller.shop=(int)Place.Weapon;Data.shop.owner=Seller.id;
             Data.shop.building=Seller.shop;
-            if(!IsTown)return;
+            if(MarketStory){SeedKingdom();return;}
             var smith=AddResident("ブルーノ",39,Profession.Smith,Species.Dwarf,false,new Spot(-1.07f,-2.13f),4,121,Dream.Mastery);
-            var priest=AddResident("アデルバート",51,Profession.Priest,Species.Human,false,new Spot(1.13f,3.35f),23,110,Dream.Protect);
-            priest.levels[(int)Profession.Priest]=6;Learn(priest);
+            AddPriest(new Spot(1.13f,3.35f));
             AddResident("カトリナ",27,Profession.Guard,Species.Human,true,new Spot(4.21f,.63f),8,77,Dream.Protect);
             AddResident("ロッコ",22,Profession.Bard,Species.Beastfolk,false,new Spot(2.65f,-1.66f),0,105,Dream.Friends);
             var baker=AddResident("エルナ",35,Profession.Merchant,Species.Human,true,AtShop(2),4,0,Dream.Family,smith.id);
@@ -97,11 +105,15 @@ namespace Lune
             SetAct(Seller,Intent.Tend,69);Seller.onDuty=true;
             SetupFamilies(smith,baker,child);
             SeedRegion();
+            // Keep the newborn in its original family and at the same ID as in
+            // previous releases. The castle residents follow the local cast.
+            if(Data.scene==Scenario.Hearth)FamilyOpening();
+            if(IsRealm)SeedKingdom();
             if(Data.scene==Scenario.Sparring){SparringOpening();return;}
             if(Data.scene==Scenario.Juggling){JugglingOpening();return;}
-            if(Data.scene==Scenario.Hearth){FamilyOpening();return;}
+            if(Data.scene==Scenario.Hearth)return;
             if(Data.scene==Scenario.Chapel){ChapelOpening();return;}
-            Note(Fact.Arrival,Seller,Region==0?$"鐘の音とともに、{Count}人の一日が始まった。":$"{RegionName}の市場に、朝日が差し込んだ。");
+            Note(Fact.Arrival,Seller,IsRealm?"鐘の音とともに、町と二つの城で一日が始まった。":$"{RegionName}の市場に、朝日が差し込んだ。");
         }
         partial void SeedRegion();
         partial void SetupFamilies(Person a,Person b,Person child);

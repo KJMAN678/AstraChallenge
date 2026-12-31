@@ -20,7 +20,7 @@ static partial class Program
         game.Input(1,x,y,0,0);game.Input(2,x,y,0,0);
         game.Frame(0,1280,800);
         var w=game.World;
-        Check(w.Data.scene==scene && w.Data.living && !w.IsRealm && !w.HasFrontier && w.Count==15,"town opening "+title);
+        Check(w.Data.scene==scene && w.Data.living && w.IsRealm && !w.HasFrontier && w.Count==35,"town opening "+title);
         Check(w.Living.All(p=>Town.Walkable(p.pos)),"all initial positions walkable "+title);
         return game;
     }

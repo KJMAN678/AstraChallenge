@@ -207,11 +207,18 @@ namespace Lune
         }
         partial void AdvanceRegion()
         {
-            if(HasFrontier && Now%(Hz*5)==0)GuildResponses();
+            if(Now%(Hz*5)==0)GuildResponses();
             ArmyUpdate();FamilyUpdate();
         }
         void StepAdventures()
         {
+            // The first response is immediate. Subsequent deadlines retain
+            // their exact tick even if the player switched mid-second.
+            if(TrucePending)
+            {
+                if(Now>=Court.nextTruce)AnswerTruce(AutoAttack(true));
+                else if(Now%Hz==0)OrderPursuit(AutoAttack(true));
+            }
             if(Now%4==0)for(int i=Data.companies.Count-1;i>=0;i--)WalkCompany(Data.companies[i]);
             if(Data.encounters.Count>0 && Now%2==0)TickCombat();
         }

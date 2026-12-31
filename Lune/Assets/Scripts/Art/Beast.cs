@@ -24,7 +24,7 @@ namespace Lune.Art
         {
             p=person;
             deer=p.species==Species.Wildlife;
-            fur=deer?0xae6841:p.id==World.FirstWolf?0x8193a5:p.id%3==0?0x596274:p.id%3==1?0x714659:0x4b525a;
+            fur=deer?0xae6841:p.name==World.SilverWolf?0x8193a5:p.id%3==0?0x596274:p.id%3==1?0x714659:0x4b525a;
             dark=Shade(fur,.63f);face=deer?0xffe5b1:0xbfc6c0;foot=deer?0x453531:0x313340;
             scale=(ruler?1.16f:1f)*(deer?1.09f:1f)*(p.age<1?.54f:p.age==1?.82f:1f)*(p.talent==Talent.Defender?1.21f:1);
             trunk=Add(p.name+" body");head=Add("Muzzle");tail=Add("Tail");collar=Add("Leather band");

@@ -374,7 +374,8 @@ namespace Lune
                 if(Data.atTrail){AfterPrologue();}
             }
             if(Now>=Data.nextDaily)TownDay();
-            if(!Data.living && !IsTown)return;
+            // Run both households during the market prologue. Only the three
+            // participants handled by RunMarket are skipped below.
             if(Now%Hz==0)
             {
                 Unload(Data.shop);

@@ -131,8 +131,9 @@ namespace Lune
                 if(!p.moving && p.Reached && !p.manual && p.leg>=p.approach.Count)continue;
                 if(Now>=p.startWalking)
                 {
-                    p.Advance(1f/Hz);
-                    if(p.leg<p.approach.Count)p.StepFeet();
+                    float speed=p.act==Intent.March && p.party>=0 && Party(p).Pursuing?1.25f:1f;
+                    p.Advance(speed/Hz);
+                    if(p.leg<p.approach.Count)p.StepFeet(speed);
                 }
                 if(p.manual && p.Reached && p.act==Intent.Manual){p.moving=false;ArriveManual(p);}
             }

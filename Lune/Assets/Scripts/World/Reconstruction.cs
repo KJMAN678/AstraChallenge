@@ -152,33 +152,7 @@ namespace Lune
                 foreach(var p in Data.people)if(p.family==wallet.id)p.home=h.Door;
             }
             if(building==(int)Place.Castle && King!=null)MoveToCourt(King);
-            // Nobody may be left inside a rebuilt wall, including an actor whose destination was rubble.
-            foreach(var p in Data.people)
-            {
-                bool occupied=!Town.Walkable(p.pos,PassableSites);
-                bool cross=occupied;
-                Spot previous=p.pos;
-                for(int i=p.waypoint;!cross && i<p.path.Count;i++)
-                {
-                    cross=!Town.Clear(previous,p.path[i],PassableSites);
-                    previous=p.path[i];
-                }
-                if(p.HasApproach)
-                {
-                    var from=p.Ground;
-                    bool blocked=!Town.Walkable(from,PassableSites);
-                    for(int i=p.leg;!blocked && i<p.approach.Count;i++)
-                    {
-                        blocked=!Town.Clear(from,p.approach[i],PassableSites);
-                        from=p.approach[i];
-                    }
-                    if(blocked){p.ClearApproach();p.needsStop=true;}
-                }
-                if(!cross)continue;
-                if(occupied)p.pos=h.Door;
-                Spot target=!Town.Walkable(p.target,PassableSites)?h.Door:p.target;
-                if(p.Reached || !p.MoveTo(target,PassableSites))p.Stay();
-            }
+            RepairBlockedRoutes(h.Door);
             if(building==(int)Place.Castle)
             {
                 // During the siege guards can seek temporary shelter in town.
@@ -200,6 +174,35 @@ namespace Lune
                 item=Note(Fact.Building,builder,"リュネに再び人が集まり、町が復興した。");item.place=Town.Fountain;
             }
             return true;
+        }
+        // A rebuilt house has a known door. Older saves may instead acquire
+        // two whole castles at once, so find the nearest free floor locally.
+        // Preserve any route and foot placement that remain valid.
+        void RepairBlockedRoutes(Spot? door=null)
+        {
+            ulong sites=PassableSites;
+            Spot Safe(Spot point)=>door??Town.Nearest(point,12,sites);
+            bool Blocked(Spot from,List<Spot> path,int leg)
+            {
+                for(int i=leg;i<path.Count;i++)
+                {
+                    if(!Town.Clear(from,path[i],sites))return true;
+                    from=path[i];
+                }
+                return false;
+            }
+            foreach(var p in Data.people)
+            {
+                if(p.HasApproach && (!Town.Walkable(p.Ground,sites) || Blocked(p.Ground,p.approach,p.leg)))
+                {
+                    p.ClearApproach();p.needsStop=true;
+                }
+                bool occupied=!Town.Walkable(p.pos,sites);
+                if(!occupied && !Blocked(p.pos,p.path,p.waypoint))continue;
+                if(occupied)p.pos=Safe(p.pos);
+                var target=Town.Walkable(p.target,sites)?p.target:Safe(p.target);
+                if(p.Reached || !p.MoveTo(target,sites))p.Stay();
+            }
         }
         partial void RebuildTown()
         {

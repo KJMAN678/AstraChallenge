@@ -14,6 +14,8 @@ static partial class Program
         try
         {
             if(args.Length>0 && args[0]=="--court-years")return CourtYears(args);
+            if(args.Length>0 && args[0]=="--story-raids")return StoryRaids();
+            if(args.Length>0 && args[0]=="--truce"){TruceChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
             if(args.Length>0 && args[0]=="--courts"){CourtChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
             if(args.Length>0 && args[0]=="--spacing")return CheckStopSpacing(args);
             if(args.Length>0 && args[0]=="--ollama")return Ollama(args);
@@ -103,7 +105,8 @@ static partial class Program
         foreach(var scenario in new[]{Scenario.Morning,Scenario.Errand,Scenario.LowFunds,Scenario.SoldOut})
         {
             var w=new World(scenario);
-            int initial=w.Data.purses.Sum(f=>f.gold);
+            int MarketGold()=>w.Wallet(w.Hero).gold+w.Wallet(w.Seller).gold+w.Wallet(w.Mage).gold;
+            int initial=MarketGold();
             Tick(w,7);
             if(scenario==Scenario.Errand)Check(w.Data.shop.sales==0 && !w.Open,"store closed");
             var copy=Clone(w);
@@ -114,11 +117,11 @@ static partial class Program
             Check(w.Data.shop.sales==(sale?1:0),"sale count");
             Check(w.Data.shop.revenue==(sale?80:0),"sales revenue");
             Check(w.Wallet(w.Hero).gold==(sale?20:scenario==Scenario.LowFunds?35:100),"wallet");
-            Check(w.Data.purses.Sum(f=>f.gold)==initial,"money conserved");
+            Check(MarketGold()==initial && w.Wallet(w.Seller).gold==160+w.Data.shop.revenue,"market money conserved independently of castle wages");
             Check(w.Hero.equipped==sale && w.Data.groupLeft==sale && w.Data.crossed==sale && w.Data.atTrail==sale,"adventure depends on equipment");
             if(sale)
             {
-                var actual=w.Data.journal.Where(x=>x.fact!=Fact.Closed&&x.fact!=Fact.Return).Select(x=>x.fact).ToArray();
+                var actual=w.Data.journal.Where(x=>x.who<3 && x.fact!=Fact.Closed && x.fact!=Fact.Return).Select(x=>x.fact).ToArray();
                 Check(actual.Take(7).SequenceEqual(new[]{Fact.Arrival,Fact.Sale,Fact.Gear,Fact.Friend,Fact.Departure,Fact.Crossing,Fact.Journey}),"coherent journey");
             }
             else Check(w.Data.journal.Count(x=>x.fact==Fact.Expensive||x.fact==Fact.Empty)==1,"no repeated refusal");

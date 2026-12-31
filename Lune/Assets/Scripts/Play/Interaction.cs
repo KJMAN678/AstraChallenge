@@ -9,8 +9,8 @@ namespace Lune.Play
     public sealed partial class Game
     {
         enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions, Music, Royal, Strategy }
-        enum Button { None, Close, Follow, Star, Control, Give, Choose, Inspect, Records, Centre, Speed, Residents,
-                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion, Sound, Volume, Mute, Listen, StopListening, Royal, SelectUnit, MarkSite, Supply, Directives, Command, MoreUnits, MoreRoyals }
+        enum Button { None, Close, Follow, WatchChase, Star, Control, Give, Choose, Inspect, Records, Centre, Speed, Residents,
+                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion, Sound, Volume, Mute, Listen, StopListening, Royal, SelectUnit, MarkSite, Supply, Directives, Command, MoreUnits, MoreRoyals, AutoAttack }
         struct Hotspot
         {
             public float x,y,w,h;
@@ -28,6 +28,7 @@ namespace Lune.Play
         readonly List<Hotspot> hits=new List<Hotspot>();
         int W=1280,H=800;
         float mx=-20,my=-20,downX,downY,atEdge,leavePanel,ringX,ringY;
+        Company watchChase;
         bool down,dragging,panel;
         V dragOrigin;
         int selected=-1,follow=-1,lastRate=1,offset;
@@ -48,7 +49,7 @@ namespace Lune.Play
         void ClearInput()
         {
             LeaveMusic();
-            selected=follow=-1;look=null;
+            selected=follow=-1;look=null;watchChase=null;
             hits.Clear();down=dragging=panel=false;
             atEdge=leavePanel=bubbleTime=notifyTime=snackTime=0;
             ResetRecords();notice=null;page=Page.None;offset=0;
@@ -127,6 +128,8 @@ namespace Lune.Play
         public void Focus(int id,bool instant=false)
         {
             if(Get(id)==null)return;
+            watchChase=null;
+            if(Camera.height>Lens.LocalHeight)Camera.height=8.35f;
             Select(id);follow=id;
             if(instant)Camera.focus=FollowPoint(Get(id));
             Close();
@@ -233,10 +236,21 @@ namespace Lune.Play
                         {anchorEntry=-1;offset=Math.Max(0,offset-Math.Sign(delta));}
                     return;
                 }
+                watchChase=null;
                 V before=Camera.OnPlane(x/W,y/H);
-                Camera.height=Math.Clamp(Camera.height*(float)Math.Exp(-delta*.095f),2.2f,25f);
+                float previous=Camera.height;
+                Camera.height=Math.Clamp(previous*(float)Math.Exp(-delta*.095f),2.2f,Camera.Limit);
                 Camera.width=Camera.height*W/H;
-                if(follow<0)MoveCamera(Camera.focus+before-Camera.OnPlane(x/W,y/H));
+                if(Camera.height==Camera.Limit)Camera.ShowMap();
+                else if(Get(follow) is Person tracked)Camera.focus=Camera.TrackingTarget(FollowPoint(tracked));
+                else if(Camera.height>Lens.LocalHeight && Camera.height>previous)
+                {
+                    // Move towards the centre only while pulling back. Zooming
+                    // in again keeps the place under the pointer in view.
+                    float start=Math.Max(previous,Lens.LocalHeight);
+                    Camera.focus=V.Lerp(Camera.focus,Lens.MapCentre,(Camera.height-start)/(Camera.Limit-start));
+                }
+                else MoveCamera(Camera.focus+before-Camera.OnPlane(x/W,y/H));
                 return;
             }
             if(kind==3)
@@ -287,6 +301,17 @@ namespace Lune.Play
             {
                 case Button.Close:Close();break;
                 case Button.Royal:Show(Page.Royal);break;
+                case Button.WatchChase:
+                    if(World.Party(Get(value)) is Company chase && chase.Pursuing)
+                    {
+                        notifyTime=0;Focus(value,true);watchChase=chase;
+                        Camera.focus=FramePursuit(Aim(Get(value)),1);
+                    }
+                    break;
+                case Button.AutoAttack:
+                    bool dark=value==1;
+                    World.SetAutoAttack(dark,!World.AutoAttack(dark));
+                    break;
                 case Button.MoreRoyals:offset=Math.Max(0,offset+value);break;
                 case Button.SelectUnit:case Button.MarkSite:case Button.Supply:case Button.Directives:
                 case Button.Command:case Button.MoreUnits:CouncilInput(button,value);break;

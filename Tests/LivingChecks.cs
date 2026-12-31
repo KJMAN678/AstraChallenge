@@ -17,6 +17,7 @@ static partial class Program
         bard.pos=Town.At(Place.Bath);Check(w.WashPlace(bard,true).Distance(bard.pos)<.1f,"public bath");
         bard.pos=Town.At(Place.Toilet);Check(w.WashPlace(bard,false).Distance(bard.pos)<.1f,"public toilet");
         w=new World(Scenario.Village);var time=Stopwatch.StartNew();
+        Check(!w.AutoAttack(false) && !w.AutoAttack(true),"both sides start at peace in Village");
         Tick(w,1867.35);
         var copy=Clone(w);
         Tick(w,10800-1867.35);Tick(copy,10800-1867.35);
@@ -26,13 +27,15 @@ static partial class Program
             Console.WriteLine($"{a.id,2}{w.Wallet(a).gold,6}{a.tasks,5}{a.meals,6}{a.sleeps,5}{a.baths,5}{a.visits,5}{a.playTimes,5}{a.talks,5}{a.hugs,5}{a.age,5}   {a.name} {a.act} {a.pos}");
         Check(JsonSerializer.Serialize(w.Data,Json)==JsonSerializer.Serialize(copy.Data,Json),"same world after reopening across year");
         Check(w.Now==World.YearTicks && w.Day==12 && w.Season==0,"fifteen-person year");
-        foreach(var a in w.Data.people)
+        // Check every original villager and the adult newcomers. Creatures
+        // follow their own feeding, nesting and training rules.
+        foreach(var a in w.Data.people.Where(a=>a.id<15 || a.born==0 && !a.IsCreature && a.Adult))
         {
             Check(a.meals>=12 && a.sleeps>=5,"nourished and rested "+a.name);
             Check(a.baths>0 && a.visits>0 && a.playTimes>0 && a.hugs>0 && a.talks>0,"7 needs met "+a.name);
             Check(!a.CanWork || a.tasks>0,"worked "+a.name);
             Check(a.lastDecision>World.YearTicks-300*World.Hz,"recent decision "+a.name);
-            Check(Town.Walkable(a.pos),"route stays outside walls "+a.name);
+            Check(Town.Walkable(a.pos,w.PassableSites),"route stays outside walls "+a.name);
         }
         Check(w.Hero.age==26,"age from birth");
         Check(w.Data.purses.All(h=>h.gold>=0),"no negative household balance");

@@ -136,6 +136,14 @@ namespace Lune.Player
                 Expect(a.Now==b.Now && a.Data.rng==b.Data.rng && a.Data.eventCount==b.Data.eventCount &&
                        a.Count==b.Count && a.Living.Count==b.Living.Count && a.Data.purses.Count==b.Data.purses.Count,
                        "replay of "+a.Region+" at "+a.Now);
+                Expect(a.AutoAttack(false)==b.AutoAttack(false) && a.AutoAttack(true)==b.AutoAttack(true) &&
+                       a.Court.nextTruce==b.Court.nextTruce && a.Court.refusals==b.Court.refusals,"attack policies and truce clock");
+                foreach(var group in a.Data.companies)
+                {
+                    var other=b.Data.companies[group.id];
+                    Expect(group.pursuit==other.pursuit && group.recalled==other.recalled && group.pursued==other.pursued &&
+                        group.playerOrder==other.playerOrder && group.stage==other.stage,"company order replay");
+                }
                 foreach(var purse in a.Data.purses)Expect(purse.gold==b.Data.purses[purse.id].gold,"household funds");
                 foreach(var p in a.Living)
                 {
@@ -286,7 +294,7 @@ namespace Lune.Player
                 Key('n');Tap("噴水前の三つの輪");Tap("新しく始める");
                 Frame(15.075);
                 Expect(g.World.Data.scene==Scenario.Juggling && g.World.PersonAt(6).act==Intent.Perform &&
-                    g.World.PersonAt(9).companion==6 && g.World.Count==15,"fountain show");
+                    g.World.PersonAt(9).companion==6 && g.World.King!=null && g.World.Ruler!=null,"fountain show and both courts");
                 int CountRings()=>g.Drawables.FindAll(p=>p.visible && p.mesh.label.EndsWith(" hoop",StringComparison.Ordinal)).Count;
                 Expect(CountRings()==3,"visible hoops");
                 var blue=g.Drawables.Find(p=>p.visible && p.mesh.label=="Sapphire hoop").position;
@@ -380,12 +388,14 @@ namespace Lune.Player
                 }
                 Expect(g.World.Possess(g.World.Ruler.id),"dark command");Frame();
                 ClickTable(CastlePlan.Black);
+                Tap("自動攻撃  ON");Expect(!g.World.AutoAttack(true),"fortress table switch");
                 Tap("配給のみ");Tap("40％");Tap("命令を下す");
                 Expect(!g.MenuVisible && g.World.Court.black.military==40,"black ration split");
                 Key('n');Tap("王女と軍議卓");Tap("新しく始める");
                 var rulerAt=g.Position(g.World.King);
                 g.Input(3,rulerAt.X,rulerAt.Y,0,0);Frame();Tap("憑依");
                 ClickTable(CastlePlan.Royal);
+                Tap("自動攻撃  ON");Expect(!g.World.AutoAttack(false),"royal table switch");
                 var unit=g.World.Data.people.Find(p=>g.World.AvailableForOrders(p,false));
                 Tap(unit.name);Tap("守備");Tap("教会");Tap("30％");Tap("命令を下す");
                 Expect(!g.MenuVisible && unit.posting==Posting.Defend && unit.dutyStation==(int)Place.Church &&
@@ -409,6 +419,58 @@ namespace Lune.Player
                     g.World.King.adoptiveParents.Length==2 && g.World.Data.journal.FindAll(e=>e.fact==Fact.Adoption).Count==1,
                     "adopted heir takes the crown at adulthood");
                 Debug.Log("LUNE_LEGACY OK adoption, family tree, minority, save during regency and one accession");
+                int both=0,quiet=0;
+                foreach(Scenario story in Enum.GetValues(typeof(Scenario)))
+                {
+                    int number=(int)story+1;
+                    Key('n');Tap(number.ToString("00"));Tap("新しく始める");
+                    var world=g.World;
+                    bool initial=number>6 && number!=11 && number!=13 && number!=14;
+                    if(!initial)quiet++;
+                    Expect(world.AutoAttack(false)==initial && world.AutoAttack(true)==initial && !world.TrucePending,story+" defaults");
+                    Expect(world.Data.scene==story && world.IsRealm && world.King!=null && world.Court.founded &&
+                        (story==Scenario.Succession?world.Data.army.predecessor>=0:world.Ruler!=null),story+" royal households");
+                    Key('m');Tap("王城");
+                    Expect(Visible("Lune · chambers")==1 && Visible("Lune · council")==1 &&
+                        Visible("Lune · roof and curtain walls")==0 && g.OnScreen>0,story+" open palace");
+                    Key('m');Tap("魔王城");
+                    Expect(Visible("Obsidian · chambers")==1 && Visible("Obsidian · council")==1 &&
+                        Visible("Obsidian · roof and curtain walls")==0 && Visible("Lune · chambers")==0 &&
+                        Visible("Amber dragon")==1 && g.OnScreen>0 && g.World==world && world.Now==0,story+" open fortress");
+                    g.Input(4,640,400,-80,0);Frame();
+                    Expect(g.Camera.Overview && Visible("Lune · roof and curtain walls")==1 &&
+                        Visible("Obsidian · roof and curtain walls")==1 && Visible("Obsidian · chambers")==0 &&
+                        world.Now==0,story+" wheel out to both castles");
+                    Key('r');Tap(initial?"自動攻撃  ON":"自動攻撃  OFF");
+                    Expect(world.AutoAttack(false)!=initial,story+" R switch");
+                    bool previousDark=world.AutoAttack(true);
+                    Key('k');Tap(previousDark?"自動攻撃  ON":"自動攻撃  OFF");
+                    Expect(world.AutoAttack(true)!=previousDark,story+" K switch");
+                    both++;
+                }
+                Debug.Log($"LUNE_ALL_COURTS OK stories={both} interiors={both*2} via N and M");
+                Key('c');Key('m');Tap("全景を見る");
+                Expect(g.Camera.Overview && !g.MenuVisible && g.Save(Archive.Quick,true),"whole capital shortcut");
+                Key('c');Expect(!g.Camera.Overview && g.Load(Archive.Quick,true),"return to the square and resume");
+                g.Frame(0,900,1200);
+                Expect(g.Camera.Overview && g.Camera.height>120,"portrait overview");
+                Frame();Expect(g.Camera.Overview && g.Camera.height<80,"landscape overview");
+                Debug.Log($"LUNE_OVERVIEW OK stories={both} wheel, atlas, save, portrait and landscape");
+                Key('n');Tap("05");Tap("新しく始める");
+                Key('k');Tap("自動攻撃  OFF");Key(27);Frame(1.35);
+                Expect(g.World.AutoAttack(true) && !g.World.AutoAttack(false) && !g.World.TrucePending,"one side only");
+                Key('r');Tap("自動攻撃  OFF");g.World.Data.rng=1;
+                Key('k');Tap("自動攻撃  ON");
+                long deadline=g.World.Now+15*World.Hz;
+                Expect(g.World.TrucePending && g.World.Court.nextTruce==deadline &&
+                    g.Hud.Exists(t=>t.text!=null && t.text.Contains("次の判定まで 15秒")),"immediate response");
+                Expect(g.Save(Archive.Quick,true) && g.Load(Archive.Quick) && g.World.Court.nextTruce==deadline &&
+                    g.World.AutoAttack(false) && !g.World.AutoAttack(true),"resume pending response");
+                Frame(14.95);
+                Expect(g.World.Court.refusals==1 && g.World.Now==deadline-1,"wait 299 ticks");
+                Frame(.05);
+                Expect(g.World.Court.refusals!=1 && g.World.Now==deadline,"retry at 300 ticks");
+                Debug.Log($"LUNE_TRUCE OK defaults_off={quiet} defaults_on={both-quiet} switches={both*2} tables=2 retry_ticks={15*World.Hz} save=OK");
                 Debug.Log("LUNE_CHECK PASS runtime");
             }
             finally

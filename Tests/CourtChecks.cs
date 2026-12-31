@@ -86,6 +86,9 @@ static partial class Program
 
     static void CourtChecks()
     {
+        CastleStories();
+        OverviewChecks();
+        TruceChecks();
         PalaceRoutes();
         PalaceSiege();
         PalaceSuccession();
@@ -94,6 +97,7 @@ static partial class Program
         CouncilOrders();
         FrontierPatrol();
         CourtLife();
+        ThroneMotion();
         CourtMotion();
         PalaceControls();
     }
@@ -144,7 +148,7 @@ static partial class Program
         try{new World(invalid);}catch(ArgumentException){rejected=true;}
         Check(rejected && loaded.Court.royal.speaker<loaded.Count,"reject a dangling speaker without damaging live state");
         var village=new World(Scenario.Village);
-        Check(!village.IsRealm && village.King==null && !village.CallCouncil(true) && !village.CallCouncil(false),"small scene unchanged");
+        Check(village.IsRealm && village.King!=null && village.CallCouncil(true) && village.CallCouncil(false),"both councils in village");
         Console.WriteLine($"Courts • {destinations.Count*destinations.Count} routes, furniture, gate transitions, save migration and validation passed");
     }
     static void PalaceSiege()
@@ -483,6 +487,81 @@ static partial class Program
             "specialised beds and food stops");
         Console.WriteLine("Daily life • quarters, invitations, real meals, creature habitats, incubation, parent and tamer bonds passed");
     }
+    static void ThroneMotion()
+    {
+        foreach(bool dark in new[]{false,true})
+        {
+            var w=new World(dark?Scenario.Morning:Scenario.Legacy);
+            var ruler=dark?w.Ruler:w.King;
+            var room=dark?CastlePlan.Black:CastlePlan.Royal;
+            var seat=P(room.throne);
+            var model=new Walker(ruler,true);
+            void Seated(Walker actor,float scale)
+            {
+                var knees=actor.pieces.Where(m=>m.mesh.label=="Shin").ToArray();
+                var boots=actor.pieces.Where(m=>m.mesh.label=="Foot").ToArray();
+                var hands=actor.pieces.Where(m=>m.mesh.label=="Fingers").ToArray();
+                Check(actor.Hip.Y>.67f && actor.Hip.Y<.72f && Math.Abs(actor.Hip.X-seat.X)<.01f,"centred on cushion");
+                for(int i=0;i<2;i++)
+                {
+                    int side=1-2*i;
+                    var ankle=actor.Ankle(i);
+                    var knee=knees[i].position;
+                    var socket=actor.Hip+X(.099f*scale*side);
+                    var sole=boots[i].World(Y(-.104f));
+                    var palm=hands[i].World(Y(-.064f))-seat;
+                    Check((knee.X-seat.X)*side>(scale>=.99f?.29f:.15f) && (ankle.X-seat.X)*side>.29f*scale,
+                        "knees and ankles splayed on "+room.dark+" throne");
+                    Check(Math.Abs(V.Distance(knee,socket)-.42f*scale)<.001f &&
+                          Math.Abs(V.Distance(knee,ankle)-.42f*scale)<.001f,"legs stay connected at natural lengths");
+                    Check(Math.Abs(sole.Y-.014f)<.001f && sole.Z<seat.Z-.09f &&
+                        (boots[i].World(Z(1)).X-ankle.X)*side>.45f,"boots planted on carpet with toes out");
+                    Check(side*palm.X>.43f && side*palm.X<.57f && palm.Y>1.04f && palm.Y<1.13f &&
+                        palm.Z>.09f && palm.Z<.23f,"hand supported by the armrest");
+                }
+            }
+            model.Pose(w,2);
+            Seated(model,1);
+            var foot=model.Ankle(0);
+            // Cover the zero-distance trip to the same seat and a full greeting.
+            var hands=model.pieces.Where(m=>m.mesh.label=="Fingers").ToArray();
+            var forearm=model.pieces.First(m=>m.mesh.label=="Forearm");
+            var support=forearm.position;
+            float height=hands[0].World(Y(-.064f)).Y;
+            bool greeted=false;
+            for(int i=0;i<World.Hz*(dark?27:6);i++)
+            {
+                w.Step();model.Pose(w,1f/World.Hz);
+                Check(V.Distance(foot,model.Ankle(0))<.001f,"no standing up between duties on the throne");
+                if(hands[0].World(Y(-.064f)).Y>height+.17f)
+                {
+                    Check(ruler.togetherUntil>w.Now && hands[1].World(Y(-.064f)).Y<height+.01f,
+                        "welcome the guest on arrival with one hand");
+                    Check(V.Distance(forearm.position,support)<.02f,"elbow remains on the rail during the greeting");
+                    greeted=true;
+                }
+            }
+            Check(greeted,"an audience retains the ruler's greeting");
+            Seated(model,1);
+            var saved=Clone(w);
+            var heir=dark?saved.Ruler:saved.King;
+            foreach(var race in new[]{Species.Demon,Species.Elf,Species.Dwarf})
+            {
+                heir.species=race;heir.female=race==Species.Dwarf;
+                var reopened=new Walker(heir,true);
+                reopened.Pose(saved,2);Seated(reopened,heir.Stature);
+            }
+            Check(w.Possess(ruler.id),"take control of seated sovereign");
+            model.Pose(w,2);Seated(model,1);
+            Check(w.Direct(room.throne+new Spot(0,-2.6f)),"walk away from throne");
+            for(int i=0;i<World.Hz;i++){w.Step();model.Pose(w,1f/World.Hz);}
+            Check(model.Hip.Y>.85f && V.Distance(model.Hip,seat)>1,"walking clears throne pose");
+            ruler.pos=room.Seat(1);ruler.ClearApproach();w.SetAct(ruler,Intent.Mess,12);
+            model.Pose(w,2);
+            Check(V.Distance(model.Ankle(0),model.Ankle(1))<.25f,"normal seating in the dining hall");
+        }
+        Console.WriteLine("Thrones • both rulers, stillness, audiences, greetings, boots, armrests, stature, manual control and dining passed");
+    }
     static void CourtMotion()
     {
         const int width=1280,height=800;
@@ -552,6 +631,8 @@ static partial class Program
             long stamp=world.Now;
             game.Frame(.5,width,height);
             Check(game.MenuVisible && stamp==world.Now && game.Hud.Exists(t=>t.text=="配給のみ"),"click table, pause time");
+            Choose("自動攻撃  ON");
+            Check(!world.AutoAttack(dark) && world.Now==stamp && game.MenuVisible,"policy changes directly at the table");
             var member=world.Living.First(p=>world.AvailableForOrders(p,dark));
             Choose(member.name);Choose("守備");Choose(dark?"竜の巣":"教会");Choose("30％");Choose("命令を下す");
             Check(!game.MenuVisible && member.dutyStation==(dark?World.Hatchery:(int)Place.Church) &&

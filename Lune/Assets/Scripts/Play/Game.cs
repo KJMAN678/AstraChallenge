@@ -35,7 +35,7 @@ namespace Lune.Play
         {
             bool enabled=World?.Oracle!=null;
             if(World!=null && World!=world)World.UseOracle(null);
-            if(town==null || town.Region!=world.Region || town.HasCourts!=world.IsRealm)town=new Village(world.Region,world.IsRealm);
+            if(town==null || town.Region!=world.Region)town=new Village(world.Region);
             World=world;generation++;
             if(enabled)EnableLocal(true);
             Drawables.Clear();Drawables.AddRange(town.pieces);Drawables.AddRange(flashes.pieces);
@@ -112,7 +112,8 @@ namespace Lune.Play
             if(camera=="south"){Camera.height=19.61f;Camera.focus=P(-10.35f,1.77f,-19.2f);}
             if(camera=="vault"){Camera.height=8.1f;Camera.focus=P(Town.Vault,.8f);}
             if(camera=="hero"){Camera.height=2.82f;Camera.focus=P(World.Hero.Ground,1+Town.Height(World.Hero.Ground));}
-            Camera.width=Camera.height*w/h;
+            if(camera=="overview")Camera.ShowMap();
+            Camera.Resize(w,h);
             PreviewUI(camera,mode,w,h);
         }
         public void Frame(double dt,int width,int height)
@@ -130,7 +131,7 @@ namespace Lune.Play
                     if(child!=null)Focus(child.id);
                 }
             }
-            Camera.width=Camera.height*width/Math.Max(1,height);
+            Camera.Resize(width,height);
             float sunAngle=((float)World.Hour-6f)*Tau/24;
             float level=Sin(sunAngle);
             Daylight=Math.Clamp(level*4+.2f,0f,1f);

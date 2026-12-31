@@ -3,11 +3,62 @@ using System.Collections.Generic;
 using Lune.Art;
 using static Lune.Art.Draw;
 using Realm=Lune.World;
+using V=System.Numerics.Vector3;
 
 namespace Lune.Play
 {
     public sealed partial class Game
     {
+        string AttackSwitch(bool dark,float x,float y,string subtitle)
+        {
+            bool enabled=World.AutoAttack(dark);
+            bool hover=Area(x,y,172,37,Button.AutoAttack,dark?1:0);
+            Rect(x,y,172,37,hover?Smoke:Night,9);
+            Text(enabled?"自動攻撃  ON":"自動攻撃  OFF",x+7,y,110,37,14,enabled?Gold:Paper,1,1);
+            Rect(x+119,y+8,43,21,enabled?Gold:Faint,11);
+            Dot(x+(enabled?151:130),y+18.5f,7.8f,enabled?Night:Paper);
+            if(World.TrucePending)
+            {
+                var chase=World.Data.companies.Find(c=>c.Pursuing);
+                if(chase!=null && page!=Page.Strategy)
+                    Tag(chase.stage==Journey.Engage?"交戦を見る":"追撃を見る",x-109,y,100,37,Button.WatchChase,chase.leader,false,13);
+                bool responder=World.AutoAttack(true);
+                string side=responder?"魔王軍":"リュネ王国";
+                long seconds=(World.Court.nextTruce-World.Now+Realm.Hz-1)/Realm.Hz;
+                string paused=page==Page.Strategy || clock.Rate==0?"　（一時停止中）":"";
+                return $"{side}が停戦を保留　　次の判定まで {seconds}秒　　受け入れの見込み {World.TruceChance(responder)}％{paused}";
+            }
+            if(!hover)return subtitle;
+            if(enabled)return (World.AutoAttack(!dark)?"相手に停戦を求めます。":"自動攻撃を停止します。")+
+                "手動で出撃した部隊も、進軍中なら撤退、交戦中なら決着後に帰還します。";
+            return "クリックで自動攻撃を許可します。出撃は軍議で判断します。守備と手動命令は常に有効です。";
+        }
+        // Fit both formations in the fixed oblique projection. Zooming by
+        // hand returns control to the player without losing the leader.
+        V FramePursuit(V centre,float blend)
+        {
+            var column=World.Party(Get(watchChase.pursuit-1));
+            if(column==null || !watchChase.Pursuing || follow!=watchChase.leader)
+            {watchChase=null;return centre;}
+            float left=0,right=0,top=0,bottom=0;
+            void Include(Company c)
+            {
+                foreach(int id in c.roster)
+                {
+                    var p=Get(id);
+                    if(!p.Alive)continue;
+                    var point=Aim(p)-centre;
+                    float x=V.Dot(point,Lens.Right),y=V.Dot(point,Lens.Up);
+                    left=Math.Min(left,x);right=Math.Max(right,x);
+                    bottom=Math.Min(bottom,y);top=Math.Max(top,y);
+                }
+            }
+            Include(watchChase);Include(column);
+            float required=Math.Max((right-left+5)*H/W,top-bottom+4.5f);
+            Camera.height+=(Math.Clamp(required,6.4f,25)-Camera.height)*blend;
+            Camera.width=Camera.height*W/H;
+            return centre+Lens.Right*((left+right)/2)+Lens.Up*((top+bottom)/2);
+        }
         void ViewCourt(int which)
         {
             var area=which==1 || which==16?CastlePlan.Royal:CastlePlan.Black;
@@ -29,8 +80,8 @@ namespace Lune.Play
         void CouncilNotes(bool dark,float x,float y,float width)
         {
             var b=World.Council(dark);
-            string verdict=b.Active?"軍議中":b.decision==""?"次の軍議を待っています":b.decision;
-            Text($"軍議　{verdict}　　兵糧 {World.ArmyStores(dark)}食　救護 {World.ReliefStores(dark)}食",x,y,width,24,15,Gold,0,1);
+            string verdict=b.Active?"軍議中":b.decision==""?"次の軍議を待っています":"前回の軍議　"+b.decision;
+            Text($"{verdict}　　兵糧 {World.ArmyStores(dark)}食　救護 {World.ReliefStores(dark)}食",x,y,width,24,15,Gold,0,1);
             string subject=dark?"魔王":"国王";
             string hint=World.Data.controlled==(dark?World.Data.army.ruler:World.Court.king) && World.Data.controlled>=0?
                 "「軍議卓へ」を押し、地図の載った卓をクリックすると部隊を指揮できます。":
@@ -39,6 +90,8 @@ namespace Lune.Play
             if(!dark && World.Interregnum)hint=World.Regency?"蘇生の期限までは代行者が政務を担います。":
                 "成人した継承候補が現れるまで、合議で守備と食料の配分を決めます。";
             if(!dark && World.Destroyed((int)Place.Castle))hint="王城の復興後に軍議を再開できます。";
+            if(World.TrucePending)hint=World.AutoAttack(dark)?"自動攻撃をOFFにすると停戦を受け入れ、追撃部隊に帰還を命じます。":
+                "自動攻撃をONに戻すと、停戦の申し入れを取り下げます。";
             Text(b.Active && b.report!=""?b.report:b.reason!=""?b.reason:dark?"子どもや負傷者への配給で、体力や空腹が回復します。":
                 "指揮と戦功は兵士の支持に、救助と復興は町の支持につながります。",x,y+25,width,24,14,Pale);
             Text(hint,x,y+51,width,24,13,Mint);
@@ -53,7 +106,7 @@ namespace Lune.Play
                 World.Regency?$"代理統治中　{Get(c.king).name}の蘇生を待っています":"空位　"+World.JointRule;
             string familyName=ruler!=null && Get(ruler.spouse)?.Alive==true?"王配　"+Get(ruler.spouse).name:
                 World.Interregnum?"代表　"+(leader?.name??"不在"):"配偶者なし";
-            Sheet("リュネ王家","成人した子孫から、兵士と町の支持を半分ずつ合わせて次の国王を選びます。",826,643,Mark.Diamond);
+            Sheet("リュネ王家","成人した子孫から、兵士と町の支持を半分ずつ合わせて次の国王を選びます。",826,643,Mark.Diamond,false);
             float x=pageX+25,y=pageY+106,w=pageW-50;
             Rect(x,y,w,73,Jade,9);
             Text(status,x+16,y+5,w-158,32,18,Gold,0,1);

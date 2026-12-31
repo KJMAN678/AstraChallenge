@@ -63,9 +63,9 @@ namespace Lune
         {
             approach.Clear();leg=0;
         }
-        internal void StepFeet()
+        internal void StepFeet(float speed)
         {
-            float left=pace/World.Hz;
+            float left=pace*speed/World.Hz;
             while(leg<approach.Count && left>1e-5f)
             {
                 var d=approach[leg]-foot;

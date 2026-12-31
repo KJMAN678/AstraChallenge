@@ -150,7 +150,7 @@ namespace Lune.Play
                 for(int i=previousEvent;i<entries.Count;i++)
                 {
                     var e=entries[i];
-                    bool global=e.fact==Fact.Adoption || e.fact==Fact.Crown || e.fact==Fact.Raid;
+                    bool global=e.fact==Fact.Adoption || e.fact==Fact.Crown || e.fact==Fact.Raid || e.fact==Fact.Truce;
                     bool important=e.fact==Fact.Goal || e.fact==Fact.Birth || e.fact==Fact.Change ||
                         e.fact==Fact.Marriage || e.fact==Fact.Loss || e.fact==Fact.Revive || e.fact==Fact.Departure;
                     if(!global)

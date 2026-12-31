@@ -14,6 +14,7 @@ namespace Lune.Play
             ("鹿鳴きの森",Town.Meadow),("飼育場",Town.Pens),("魔族の家",Town.Den)
         };
         static Spot YardFocus=>Town.Training+new Spot(-.41f,-.84f);
+        const int CapitalPalace=19,CapitalOverview=20;
         void ViewYard()
         {
             Camera.focus=P(YardFocus,1.07f);
@@ -21,24 +22,30 @@ namespace Lune.Play
         }
         void Visit(int which)
         {
-            if(which<0 || which>18)return;
-            if(which>=16 && !World.IsRealm && World.Towns.Count>1)VisitRegion(0,false);
-            if((which==3 || which==14 || which==15) && World.Region>0)VisitRegion(0,false);
+            if(which<0 || which>CapitalOverview)return;
+            if(!World.IsRealm && (which==3 || which>=14))VisitRegion(0,false);
+            if(which==CapitalPalace)which=1;
             follow=-1;Close();Select(-1);
+            if(which==CapitalOverview){Camera.ShowMap();return;}
             if(which==11){ViewYard();return;}
             if(World.IsRealm && (which==1 || which==3 || which>=16)){ViewCourt(which);return;}
             if(which>=16)return;
             MoveCamera(P(locations[which].where,which==1||which==3?5.83f:.78f));
             Camera.height=which==1||which==3?20:which==8?6.14f:8.54f;
         }
-        string LocationName(int id)=>World.Region==0?locations[id].name:id==0?World.SquareName:id==1?"領主の館":id==3?"王都の魔王城":id==14?"王都の飼育場":locations[id].name;
+        string LocationName(int id)
+        {
+            if(id==CapitalPalace)return World.IsRealm?"王城":"王都の王城";
+            if(World.IsRealm)return locations[id].name;
+            return id switch{0=>World.SquareName,1=>"領主の館",3=>"王都の魔王城",14=>"王都の飼育場",_=>locations[id].name};
+        }
         void Atlas()
         {
             Sheet(World.Towns.Count>1?World.RegionName+" 周辺図":"リュネ周辺図","地名を選ぶと、その場所へカメラが移ります。　金色の点はお気に入りです。",849,581,Mark.Diamond);
             float x=pageX+24,y=pageY+103,w=pageW-48,h=pageH-194;
             Rect(x,y,w,h,0x2b5049,10);
             Area(x,y,w,h,Button.None);
-            float U(float a)=>x+(a+31)/90*w;
+            float U(float a)=>x+(a+32)/91*w;
             float V(float a)=>World.IsRealm?y+(33-a)/60*h:y+(19-a)/46*h;
             void Path(float x0,float z0,float x1,float z1,int color,float size)
                 =>Line(U(x0),V(z0),U(x1),V(z1),color,size,.86f);
@@ -108,6 +115,7 @@ namespace Lune.Play
             PlaceName(8,-16,-9);PlaceName(9,-6,-12);PlaceName(13,21,-2.6f);
             PlaceName(2,34,6.2f);PlaceName(3,49,World.IsRealm?25:12.62f);PlaceName(14,46,-6.75f);
             if(World.Towns.Count>1)Tag("広域図   B",x+w-145,pageY+14,98,35,Button.Provinces,0,true,13);
+            Tag(World.IsRealm?"全景を見る":"王都の全景",x+w*.5f-53,y+6,106,30,Button.Visit,CapitalOverview,true,13);
             if(World.IsRealm)
             {
                 Tag("王家   R",x+w-174,y+h-42,79,35,Button.Royal,0,false,13);
@@ -116,12 +124,13 @@ namespace Lune.Play
                 Tag("竜の巣",x+w-184,y+6,66,30,Button.Visit,17,false,13);
                 Tag("魔王の軍議卓",x+w-112,y+6,106,30,Button.Visit,18,false,13);
             }
-            else if(World.Towns.Count==1)Tag("城の物語   N",x+w-120,y+h-42,112,35,Button.Scenes,0,false,13);
+            // Keep the local manor separate. Both shortcuts below lead to the
+            // one real capital on the same simulation clock.
             float bx=x,by=pageY+pageH-69;
-            foreach(int id in new[]{4,5,11,6,13,2,3})
+            foreach(int id in new[]{4,5,11,6,13,2,CapitalPalace,3})
             {
-                Tag(LocationName(id),bx,by,w/7-5,41,Button.Visit,id,false,13);
-                bx+=w/7;
+                Tag(LocationName(id),bx,by,w/8-5,41,Button.Visit,id,false,13);
+                bx+=w/8;
             }
         }
     }

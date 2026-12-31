@@ -6,10 +6,15 @@ namespace Lune.Art
 {
     public sealed partial class Village
     {
+        // The court rig and the furniture use the same contact surfaces.
+        const float RugY=.01f,RugThickness=.008f,CushionY=.54f,CushionThickness=.151f;
+        internal const float RugTop=RugY+RugThickness/2;
+        internal const float ThroneCushionTop=CushionY+CushionThickness/2;
+        internal const float ArmrestX=.502f;
         void Rug(Geo g,V p,float w,float d,int color,int trim)
         {
             g.Box(p+Y(.004f),w,.011f,d,Shade(color,.64f));
-            g.Box(p+Y(.01f),w-.07f,.008f,d-.07f,color);
+            g.Box(p+Y(RugY),w-.07f,RugThickness,d-.07f,color);
             for(int side=-1;side<=1;side+=2)
             {
                 for(int i=0;i<2;i++)
@@ -167,12 +172,12 @@ namespace Lune.Art
             var seat=p+Z(.55f);
             g.Box(seat+Y(.091f),1.69f,.157f,1.11f,c.edge);
             g.Box(seat+Y(.329f),1.08f,.372f,.839f,Dark);
-            g.Box(seat+Y(.54f),.92f,.151f,.821f,c.cloth);
+            g.Box(seat+Y(CushionY),.92f,CushionThickness,.821f,c.cloth);
             g.Box(seat+P(0,1.27f,.406f),1.114f,1.923f,.198f,brass);
             g.Box(seat+P(0,1.33f,.344f),.932f,1.62f,.173f,c.cloth);
             for(int side=-1;side<=1;side+=2)
             {
-                var arm=seat+X(side*.502f);
+                var arm=seat+X(side*ArmrestX);
                 g.Box(arm+Y(.727f),.134f,.452f,.841f,Oak);
                 g.Box(arm+Y(.975f),.165f,.087f,.891f,brass);
                 g.Box(arm+P(0,1.24f,.374f),.148f,2.02f,.161f,Gold);
