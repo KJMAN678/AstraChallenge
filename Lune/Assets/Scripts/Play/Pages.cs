@@ -72,7 +72,7 @@ namespace Lune.Play
             }
             if(!side)Line(sx+10,y+17,sx+10,y+h-17,Smoke);
             float bx=side?x+15:sx+23,by=side?y+132:y+18;
-            int tools=Saves==null?7:8;
+            int tools=(Saves==null?7:8)+(Music.Enabled?1:0);
             float bw=side?w-30:(x+w-12-bx)/tools,bh=side?Math.Min(47,(h-140)/tools):40;
             void Tool(string label,Button cmd)
             {
@@ -81,7 +81,9 @@ namespace Lune.Play
                 Text(label,bx,by,bw-2,bh,bw>=76?15:13,hot?Gold:Paper,1,1);
                 if(side)by+=bh;else bx+=bw;
             }
-            Tool("広場",Button.Centre);Tool("地図",Button.Atlas);Tool("住人",Button.Residents);Tool("年表",Button.Records);Tool("物語",Button.Scenes);if(Saves!=null)Tool("保存",Button.Settings);Tool("AI",Button.Decision);Tool("操作",Button.Guide);
+            Tool("広場",Button.Centre);Tool("地図",Button.Atlas);Tool("住人",Button.Residents);Tool("年表",Button.Records);Tool("物語",Button.Scenes);if(Saves!=null)Tool("保存",Button.Settings);Tool("AI",Button.Decision);
+            if(Music.Enabled)Tool("音楽",Button.Sound);
+            Tool("操作",Button.Guide);
         }
 
         void Sheet(string title,string subtitle,float width,float height,Mark icon=Mark.Book)
@@ -140,7 +142,7 @@ namespace Lune.Play
         void Guide()
         {
             Sheet("鐘の町リュネ","時の流れに任せて、気になる誰かの一日を追ってみましょう。",627,560,Mark.Sun);
-            float x=pageX+29,y=pageY+101,h=(pageH-178)/((World.IsRealm?11:10)+(World.Towns.Count>1?1:0));
+            float x=pageX+29,y=pageY+101,h=(pageH-178)/((World.IsRealm?11:10)+(World.Towns.Count>1?1:0)+(Music.Enabled?1:0));
             void Row(string left,string right)
             {
                 Text(left,x,y,185,h,14,Gold,0,1);Text(right,x+190,y,pageW-246,h,14);
@@ -157,6 +159,7 @@ namespace Lune.Play
             Row("M / I / G / A / L","地図 / 人物詳細 / 家計 / 憑依中の行動 / ローカルAI");
             if(World.Towns.Count>1)Row("B","広域図で町の移動・交易の記録を確認");
             if(World.IsRealm)Row("K / T","魔王軍と王位継承 / テイマーと相棒");
+            if(Music.Enabled)Row("V / U","音楽・試聴 / 消音・解除");
             Row("J / N / S / H","年表 / 新しい物語 / 保存・再開 / この手引き");
             Tag("町に戻る",x,pageY+pageH-62,pageW-58,40,Button.Close,0,true);
         }
@@ -276,6 +279,11 @@ namespace Lune.Play
                 SelectedPerson.thoughtAt>=World.Now-World.Hz*3 &&
                 (bubbleTime<=0 || bubbleTime<1.7f))Say(SelectedPerson);
             softer(dt,ref bubbleTime);
+            if(Music.Enabled)
+            {
+                Music.Update(ViewMusic(),dt);
+                if(page==Page.Music)songTime+=dt;
+            }
             if(page==Page.None){Speech();DrawOrders();}
             Panel(dt);
             Notify(dt);
@@ -284,6 +292,7 @@ namespace Lune.Play
                 case Page.Ring:Ring();break;
                 case Page.Guide:Guide();break;
                 case Page.Preferences:SaveMenu();break;
+                case Page.Music:MusicPage();break;
                 case Page.Confirm:Confirm();break;
                 case Page.Scenes:ScenePicker();break;
                 case Page.Provinces:Provinces();break;

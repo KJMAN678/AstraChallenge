@@ -35,6 +35,7 @@ static partial class Program
             Performances();
             Sparring();
             StandingChecks();
+            MusicChecks();
             Army();
             Siege();
             ChapelChecks();

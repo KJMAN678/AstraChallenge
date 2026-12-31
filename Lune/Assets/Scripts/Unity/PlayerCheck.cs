@@ -31,7 +31,11 @@ namespace Lune.Player
                 Application.targetFrameRate=-1;
             }
             checkPlay=Option("check")=="editor";
-            if(Option("check")=="runtime" || checkPlay)VerifyPlayer();
+            if(Option("check")=="runtime" || checkPlay)
+            {
+                CheckMusicAssets();
+                VerifyPlayer();
+            }
             var source=Option("from");
             if(source!="")
             {
@@ -42,6 +46,20 @@ namespace Lune.Player
             }
             if(int.TryParse(Option("region"),out int index))Expect(game.VisitRegion(index,false),"region");
             if(Option("check")=="archive")CheckArchive(game);
+        }
+        void CheckMusicAssets()
+        {
+            Expect(game.Music.Enabled,"music unavailable");
+            int[] seconds={96,96,80,64};
+            for(int i=0;i<MusicMix.Count;i++)
+            {
+                var source=soundtrack.Source(i);
+                var clip=source.clip;
+                Debug.Log($"LUNE_CLIP {(MusicCue)i} {clip.loadType} {clip.loadState} samples={clip.samples} frequency={clip.frequency} channels={clip.channels}");
+                Expect(source.loop && !source.playOnAwake && source.spatialBlend==0 && source.pitch==1 &&
+                    clip.channels==2 && clip.frequency==48000 && clip.loadType==AudioClipLoadType.CompressedInMemory &&
+                    Math.Abs(clip.length-seconds[i])<.05f,"music import "+i);
+            }
         }
         void TestView()
         {

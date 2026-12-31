@@ -38,7 +38,7 @@ namespace Lune.Play
             Area(x,y,w,h,Button.None);
         }
         // Small line drawings keep glyph availability independent of installed symbol fonts.
-        enum Mark{Eye,Star,Leaf,Hand,Book,Plus,Sun,Diamond}
+        enum Mark{Eye,Star,Leaf,Hand,Book,Plus,Sun,Diamond,Note}
         void Icon(Mark mark,float x,float y,int color,float r=10)
         {
             void L(float ax,float ay,float bx,float by,float width=1.65f)
@@ -75,6 +75,10 @@ namespace Lune.Play
                         L(.94f*s,.55f,.44f*s,.55f);L(.44f*s,.55f,0,.78f);}
                     L(0,-.53f,0,.78f);break;
                 case Mark.Plus:L(-.5f,-.5f,.5f,.5f);L(-.5f,.5f,.5f,-.5f);break;
+                case Mark.Note:
+                    L(-.35f,.56f,-.35f,-.62f);L(.72f,.32f,.72f,-.89f);
+                    L(-.35f,-.62f,.72f,-.89f,3);
+                    Dot(x-.61f*r,y+.61f*r,.34f*r,color);Dot(x+.46f*r,y+.38f*r,.34f*r,color);break;
                 case Mark.Sun:
                     Dot(x,y,r*.52f,color);
                     for(int i=0;i<8;i++){float a=i*Tau/8;L(.77f*Cos(a),.77f*Sin(a),Cos(a),Sin(a));}

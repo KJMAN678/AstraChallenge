@@ -6,11 +6,13 @@
 
 ## この Mac で遊ぶ
 
-Finder で [Unity 版 0.9.4 の Lune.app](Builds/Lune.app) を開きます。作業フォルダから `open Builds/Lune.app` でも起動できます。Apple Silicon 向けのローカルビルドです。プレイ時は Unity Hub、Editor、LLM、インターネット接続を使わずに遊べます。
+Finder で [Unity 版 0.9.5 の Lune.app](Builds/Lune.app) を開きます。作業フォルダから `open Builds/Lune.app` でも起動できます。Apple Silicon 向けのローカルビルドです。プレイ時は Unity Hub、Editor、LLM、インターネット接続を使わずに遊べます。
 
 [Apple Silicon 用のアプリ ZIP](Builds/Lune-AppleSilicon.zip) ・ [Unity プロジェクト ZIP](Builds/Lune-Unity-Project.zip) ・ [動作確認と長期試験](PROGRESS.md#unity-版の動作確認)
 
 アプリの ZIP は展開して `Lune.app` を開きます。プロジェクトの ZIP には Unity 用のソースと設定をまとめてあります。開発用のテストやスクリプトはこの作業フォルダの `Tests` と `Tools` にあります。
+
+**リュネの音楽**は、町の昼と夜、石橋の向こうの冒険、画面内の戦闘に合わせて[4曲](Evidence/Music/README.md)が切り替わります。**V** で[音楽画面](Evidence/Music/Music.png)を開き、曲名を押すと試聴できます。**U** で消音と解除を切り替えます。[72秒のプレイ映像](Evidence/Music/Scene-Reel.mp4)と[4曲の WAV・MP3](Builds/Lune-Soundtrack.zip)もこの Mac にあります。
 
 **噴水前で住人が立ち止まる様子**を[改善前後の20秒の動画](Evidence/Spacing/Fountain-Compare.mp4)と[改善後だけの映像](Evidence/Spacing/Fountain-After.mp4)で確認できます。先に場所を取った人はそのまま、あとから来た人は近くの空き場所に立ちます。以前のセーブで同じ場所にいた人も読み込み時に散らばります。歩いてすれ違う途中は、一時的に重なって見えることがあります。
 
@@ -51,7 +53,8 @@ Finder で [Unity 版 0.9.4 の Lune.app](Builds/Lune.app) を開きます。作
 
 | 操作 | できること |
 | --- | --- |
-| 画面の端で 0.25 秒待つ | 日付、天候、時間操作、名簿、年表、物語、保存、手引き |
+| 画面の端で 0.25 秒待つ | 日付、天候、時間操作、名簿、年表、物語、保存、音楽、手引き |
+| V / U | 音量調整と試聴 / 消音と解除。音量と消音はすべての物語で共通 |
 | 人物を右クリック、または Control キーを押しながらクリック | 追跡、夢を託す、憑依、人生記録、お気に入り |
 | 左クリック / ドラッグ / ホイール | 選択 / 追跡をやめて平行移動 / ズーム |
 | 憑依中に地面や人を左クリック | 移動、会話、戦士なら武具店で剣を買う |
@@ -103,6 +106,7 @@ Apple M4 Pro、48 GB、macOS 27、Apple Command Line Tools、.NET SDK 10.0.405 �
 ./Tools/check-unity.sh
 ./Tools/build-unity.sh
 ./Tools/test-player.sh runtime
+./Tools/test-player.sh music
 ./Tools/test-player.sh bench
 ./Tools/test-player.sh live
 ./Tools/test-player.sh local
@@ -126,6 +130,7 @@ Builds/LunePreview.app/Contents/MacOS/Lune --bench 150 --width 1920 --height 108
 | コマンドの末尾 | 確認内容 |
 | --- | --- |
 | `runtime` | 買い物、家族、憑依、蘇生、16地域の保存と復旧 |
+| `music` | 4曲の読み込み、ループ後の音、一時停止中と10倍速での再生、消音、冒険の再開と次の戦闘の頭出し |
 | `bench` | 75体、400体、1,200体の3種類を固定の時間刻みで比較 |
 | `live` | 1,200体、10倍速、実時間185秒。180秒後の自動保存からの再現を比較 |
 | `archive フォルダ` | 指定したテスト用の世界を読み込み、別の一時フォルダに保存。再開後20秒先まで比較 |

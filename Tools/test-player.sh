@@ -6,12 +6,12 @@ app="${LUNE_APP:-$PWD/Builds/Lune.app}"
 mode="${1:-runtime}"
 source_dir=""
 case "$mode" in
-  runtime|bench|local) max=1 ;;
+  runtime|bench|local|music) max=1 ;;
   live|archive) max=2 ;;
   *) max=-1 ;;
 esac
 if (( $# > max )); then
-  echo "Usage: ./Tools/test-player.sh [runtime|live [FOLDER]|bench|archive FOLDER|local]" >&2
+  echo "Usage: ./Tools/test-player.sh [runtime|live [FOLDER]|bench|archive FOLDER|local|music]" >&2
   exit 2
 fi
 if [[ "$mode" == archive || ( "$mode" == live && $# == 2 ) ]]; then
@@ -40,6 +40,9 @@ run_player_case() {
   test -s "$out/$name.png"
 }
 case "$mode" in
+  music)
+    run_player_case music 'LUNE_MUSIC PASS' --lune-check music --lune-scene Kingdom --lune-camera square --lune-ui music
+    ;;
   runtime)
     run_player_case runtime 'LUNE_CHECK PASS runtime' --lune-check runtime --lune-scene Chapel --lune-seconds 1.4
     ;;

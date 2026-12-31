@@ -23,6 +23,7 @@ namespace Lune.Player
         readonly Dictionary<Surface,Material> paints=new Dictionary<Surface,Material>();
         readonly List<Transform> parts=new List<Transform>();
         HudRenderer hud;
+        UnityMusic soundtrack;
         int frames;
         string capture;
         int width,height;
@@ -77,6 +78,7 @@ namespace Lune.Player
                 if(!Enum.TryParse(Option("scene","Morning"),true,out Scenario mode) ||
                     !Enum.IsDefined(typeof(Scenario),mode))mode=Scenario.Morning;
                 game=new Game(mode);
+                soundtrack=new UnityMusic(gameObject,game.Music,!diagnostic);
                 Measure();
                 if(diagnostic)PrepareTest();
                 else
@@ -113,12 +115,26 @@ namespace Lune.Player
             if(!diagnostic)game.Frame(frames++==0?0:Math.Min(.2,Time.unscaledDeltaTime),width,height);
             else if(liveTimer!=null)TickLive();
             else if(samples!=null || game.LocalEnabled || checkPlay)game.Frame(1d/60,width,height);
+            if(!diagnostic)soundtrack.Apply(Time.unscaledDeltaTime);
             Visuals();
         }
         System.Collections.IEnumerator Capture()
         {
             var end=new WaitForEndOfFrame();
             for(int i=0;i<(samples==null?8:40);i++)yield return end;
+            if(Option("check")=="music")
+            {
+                var test=CheckMusicOutput();
+                while(!finished)
+                {
+                    bool more;
+                    try{more=test.MoveNext();}
+                    catch(Exception e){FailCheck(e);break;}
+                    if(!more)break;
+                    yield return test.Current;
+                }
+                if(finished)yield break;
+            }
             if(Option("check")=="live")
             {
                 BeginLive();
@@ -269,9 +285,14 @@ namespace Lune.Player
             foreach(var m in catalogue.Values)Destroy(m);
             parts.Clear();catalogue.Clear();
         }
-        void OnApplicationQuit(){if(game!=null && !diagnostic)game.Input(6,0,0,0,0);}
+        void OnApplicationQuit()
+        {
+            soundtrack?.Flush();
+            if(game!=null && !diagnostic)game.Input(6,0,0,0,0);
+        }
         void OnDestroy()
         {
+            soundtrack?.Flush();
             game?.FinishAutoSave();
             if(liveFolder!=null && Directory.Exists(liveFolder))Directory.Delete(liveFolder,true);
             game?.EnableLocal(false);

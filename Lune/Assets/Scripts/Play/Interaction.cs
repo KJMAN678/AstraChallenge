@@ -8,9 +8,9 @@ namespace Lune.Play
 {
     public sealed partial class Game
     {
-        enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions }
+        enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions, Music }
         enum Button { None, Close, Follow, Star, Control, Give, Choose, Inspect, Records, Centre, Speed, Residents,
-                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion }
+                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion, Sound, Volume, Mute, Listen, StopListening }
         struct Hotspot
         {
             public float x,y,w,h;
@@ -47,6 +47,7 @@ namespace Lune.Play
 
         void ClearInput()
         {
+            LeaveMusic();
             selected=follow=-1;look=null;
             hits.Clear();down=dragging=panel=false;
             atEdge=leavePanel=bubbleTime=notifyTime=snackTime=0;
@@ -127,10 +128,12 @@ namespace Lune.Play
         }
         void Close()
         {
+            LeaveMusic();
             page=Page.None;offset=0;hits.Clear();
         }
         void Show(Page which)
         {
+            LeaveMusic();
             page=which;offset=0;anchorEntry=-1;hits.Clear();
         }
         void Pause()
@@ -174,6 +177,10 @@ namespace Lune.Play
                 case 'i':if(selected<0)Select(0);Show(Page.Details);break;
                 case 'a':if(World.Data.controlled>=0){Select(World.Data.controlled);Show(Page.Actions);}break;
                 case 's':if(Saves!=null)Show(Page.Preferences);break;
+                case 'v':
+                    if(Music.Enabled){if(page==Page.Music)Close();else Show(Page.Music);}
+                    break;
+                case 'u':if(Music.Enabled)SoundSwitch();break;
             }
         }
         void OpenRing(int who,float x,float y)
@@ -196,6 +203,12 @@ namespace Lune.Play
             if(kind==5){Key(key);return;}
             if(kind==6){Save(Archive.Auto,true);return;}
             mx=x;my=y;
+            if(slidingVolume)
+            {
+                if(kind==0 || kind==2)ChangeLevel(x);
+                if(kind!=0)slidingVolume=false;
+                if(kind==0 || kind==2)return;
+            }
             if(kind==0 && down)
             {
                 if(Math.Abs(x-downX)+Math.Abs(y-downY)>4)dragging=true;
@@ -265,6 +278,13 @@ namespace Lune.Play
             switch(button)
             {
                 case Button.Close:Close();break;
+                case Button.Sound:Show(Page.Music);break;
+                case Button.Volume:slidingVolume=true;ChangeLevel(mx);break;
+                case Button.Mute:SoundSwitch();break;
+                case Button.Listen:
+                    Music.Audition((MusicCue)value==Music.Preview?null:(MusicCue?)value);
+                    break;
+                case Button.StopListening:Music.Audition(null);break;
                 case Button.Decision:Show(Page.Dreams);break;
                 case Button.ToggleAI:EnableLocal(!LocalEnabled);break;
                 case Button.Reflect:if(!ReflectNow(value)){Close();Message("今は選べる夢がありません");}break;
@@ -391,6 +411,7 @@ namespace Lune.Play
                 case "purse":Select(World.Count>7?7:0);Show(Page.Purse);break;
                 case "guide":Show(Page.Guide);break;
                 case "save":Show(Page.Preferences);break;
+                case "music":if(Music.Enabled)Show(Page.Music);break;
             }
         }
     }
