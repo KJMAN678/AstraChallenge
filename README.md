@@ -209,3 +209,9 @@ open Builds/Lune.app
 <iframe width="560" height="315" src="https://www.youtube.com/embed/vm3Sn_WZPRg?si=p0TnEJtX9dVfGV5W" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 
 <iframe width="560" height="315" src="https://www.youtube.com/embed/CVzSkMYhJAA?si=aUT7nMngu8UZ_89H" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+
+[!['武具屋の店主がいない。戦士の冒険はどうなる？｜鐘の町リュネ ① 一本の鉄の剣']('docs/images/Thumbnails/01-Life.jpg')]('https://www.youtube.com/watch?v=Tri8iH-e7Jg')
+
+[!['見守る？ 夢を託す？ 国王に憑依する？｜鐘の町リュネ ② 町の歩き方']('docs/images/Thumbnails/02-Play.jpg')]('https://www.youtube.com/watch?v=vm3Sn_WZPRg')
+
+[!['もし、一匹の狼が次の魔王になったら？｜鐘の町リュネ ③ ふたつの王冠']('docs/images/Thumbnails/03-Crowns.jpg')]('https://www.youtube.com/watch?v=CVzSkMYhJAA')
