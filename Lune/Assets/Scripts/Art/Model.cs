@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
+using static Lune.Art.Draw;
+
+namespace Lune.Art
+{
+    public enum Surface { Solid, Water, Stream, Canopy, Glow, Shade, Grass, Spark, Glass, House, Room, Weather, Vapor, GlowGlass, Vault, Rune }
+    public sealed class Piece
+    {
+        public Geo mesh;
+        public Surface surface;
+        public V position;
+        public Q rotation=Q.Identity;
+        public float scale=1;
+        public bool visible=true;
+        public bool casts=true;
+        public Piece(Geo shape, Surface mat=Surface.Solid)
+        {
+            mesh=shape;surface=mat;
+            casts=mat==Surface.Solid || mat==Surface.Canopy || mat==Surface.House || mat==Surface.Room || mat==Surface.Vault;
+        }
+        public V World(V offset)=>position+V.Transform(offset*scale,rotation);
+        public void Place(Piece parent,V local,Q turn)
+        {
+            position=parent.World(local);
+            rotation=parent.rotation*turn;
+            scale=parent.scale;
+        }
+        public void Place(Piece parent,V local)=>Place(parent,local,Q.Identity);
+    }
+
+    public class Model
+    {
+        public readonly List<Piece> pieces = new List<Piece>();
+        public Piece Add(Geo geo,Surface mat=Surface.Solid)
+        {
+            var p=new Piece(geo,mat);
+            pieces.Add(p);return p;
+        }
+        protected Piece Add(string label,Surface mat=Surface.Solid) =>Add(new Geo(label),mat);
+    }
+
+    public sealed class Lens
+    {
+        public const float Azimuth=Town.ViewAngle, Elevation=33;
+        public float height=8.35f;
+        public float width=14.85f;
+        public V focus=P(.15f,.71f,.1f);
+        public static readonly Q Orientation=Rotation(Azimuth,Elevation);
+        public static readonly V Right=V.Transform(V.UnitX,Orientation), Up=V.Transform(V.UnitY,Orientation),
+            Forward=V.Transform(V.UnitZ,Orientation);
+        public V Project(V pos)
+        {
+            V d=pos-focus;
+            return P(V.Dot(d,Right)/width+.5f,.5f-V.Dot(d,Up)/height,V.Dot(d,Forward));
+        }
+        public V OnPlane(float u,float v,float y=0)
+        {
+            V point=focus+Right*((u-.5f)*width)+Up*((.5f-v)*height);
+            return point+Forward*((y-point.Y)/Forward.Y);
+        }
+    }
+}

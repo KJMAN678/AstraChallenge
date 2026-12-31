@@ -1,0 +1,397 @@
+using System;
+using System.Collections.Generic;
+using Lune.Art;
+using V=System.Numerics.Vector3;
+using static Lune.Art.Draw;
+
+namespace Lune.Play
+{
+    public sealed partial class Game
+    {
+        enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions }
+        enum Button { None, Close, Follow, Star, Control, Give, Choose, Inspect, Records, Centre, Speed, Residents,
+                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion }
+        struct Hotspot
+        {
+            public float x,y,w,h;
+            public bool circle;
+            public Button button;
+            public int arg;
+            public bool Contains(float a,float b)
+            {
+                if(a<x||a>x+w||b<y||b>y+h)return false;
+                if(!circle)return true;
+                float dx=a-x-w*.5f,dy=b-y-h*.5f;
+                return dx*dx+dy*dy<=w*w*.25f;
+            }
+        }
+        readonly List<Hotspot> hits=new List<Hotspot>();
+        int W=1280,H=800;
+        float mx=-20,my=-20,downX,downY,atEdge,leavePanel,ringX,ringY;
+        bool down,dragging,panel;
+        V dragOrigin;
+        int selected=-1,follow=-1,lastRate=1,offset;
+        int[] previousEvents=Array.Empty<int>();
+        int noticeTown;
+        Page page;
+        float bubbleTime,notifyTime,snackTime;
+        long seenThought;
+        string bubble="",snack="";
+        Entry notice;
+        public int Selected=>selected;
+        public int Following=>follow;
+        public bool PanelVisible=>panel;
+        public bool MenuVisible=>page!=Page.None;
+        Person SelectedPerson=>Get(selected);
+        Person Get(int id)=>id<0||id>=World.Data.people.Count?null:World.Data.people[id];
+
+        void ClearInput()
+        {
+            selected=follow=-1;look=null;
+            hits.Clear();down=dragging=panel=false;
+            atEdge=leavePanel=bubbleTime=notifyTime=snackTime=0;
+            ResetRecords();notice=null;page=Page.None;offset=0;
+            previousEvents=new int[World.Towns.Count];
+            foreach(var t in World.Towns)previousEvents[t.Region]=t.Data.eventCount;
+            Camera.height=8.35f;Camera.focus=P(.15f,.71f,.1f);
+            clock.Reset();lastRate=1;
+            if(World.Data.controlled>=0)Focus(World.Data.controlled);
+        }
+        void Select(int id)
+        {
+            selected=id;
+            var p=Get(id);
+            bubbleTime=0;seenThought=-1;
+            if(p!=null && p.thought!="" && World.Now-p.thoughtAt<World.Hz*15)
+                Say(p);
+        }
+        void Say(Person p)
+        {
+            bubble=p.thought;seenThought=p.thoughtAt;
+            bubbleTime=Math.Clamp(1.75f+bubble.Length*.14f,2.7f,6f);
+        }
+        public void Message(string text)
+        {
+            snack=text;snackTime=3.65f;
+        }
+        V Aim(Person person,float height=.9f)
+        {
+            if(World.RescuePending(person))
+            {
+                var at=RescueCart.Position(World,person);
+                return P(at,Town.Height(at)+.38f);
+            }
+            if(Indoors.Carried(World,person,out var carer))
+                return Indoors.CarrierPoint(carer,person)+Y(.36f);
+            return Indoors.Root(person)+Y(height*(person.Child?Walker.Stature(person):1)-.02f);
+        }
+        // Keep the high toss in frame while following. Picking continues to use
+        // the body itself, not the space over the performer's head.
+        V FollowPoint(Person p)
+        {
+            if(p.act==Intent.Perform && p.job==Profession.Bard)return Indoors.Root(p)+Y(1.66f*p.Stature);
+            int post=Town.Practising(p);
+            if(post>=0)return P(p.pos*.57f+Town.StrawPost(post)*.43f,1.419f*p.Stature);
+            return Aim(p);
+        }
+        public V Position(Person p,float elevation=.87f)
+        {
+            var uv=Camera.Project(Aim(p,elevation));
+            return P(uv.X*W,uv.Y*H,uv.Z);
+        }
+        int Pick(float x,float y)
+        {
+            float best=float.MaxValue;int id=-1;
+            foreach(var p in World.Data.people)
+            {
+                if(!CanSee(p) && !World.RescuePending(p) || !VisibleInside(p))continue;
+                var screen=Position(p);
+                float k=H/Camera.height;
+                float dx=(x-screen.X)/Math.Max(13,k*.36f);
+                float dy=(y-screen.Y)/Math.Max(17,k*(p.act==Intent.Read?.61f:.86f));
+                float error=dx*dx+dy*dy;
+                if(error>1.35f)continue;
+                error+=screen.Z*.008f;
+                if(error>=best)continue;
+                id=p.id;best=error;
+            }
+            return id;
+        }
+        static bool CanSee(Person p)=>p.act!=Intent.Dead;
+        public void Focus(int id,bool instant=false)
+        {
+            if(Get(id)==null)return;
+            Select(id);follow=id;
+            if(instant)Camera.focus=FollowPoint(Get(id));
+            Close();
+        }
+        void Close()
+        {
+            page=Page.None;offset=0;hits.Clear();
+        }
+        void Show(Page which)
+        {
+            page=which;offset=0;anchorEntry=-1;hits.Clear();
+        }
+        void Pause()
+        {
+            if(clock.Rate==0)clock.Rate=lastRate;
+            else {lastRate=clock.Rate;clock.Rate=0;}
+        }
+        void Centre()
+        {
+            follow=-1;Select(-1);Close();
+            Camera.focus=P(.15f,.71f,.1f);Camera.height=8.35f;
+        }
+        void Back()
+        {
+            if(MenuVisible){Close();return;}
+            if(World.Data.controlled>=0){World.Release();Message("本人の判断に任せました");return;}
+            if(panel){panel=false;atEdge=0;return;}
+            follow=-1;Select(-1);
+        }
+        void Key(int key)
+        {
+            switch(key)
+            {
+                case 27:Back();break;
+                case 32:Pause();break;
+                case '0':case '1':case '2':case '5':
+                    clock.Rate=key-'0';break;
+                case 'x':clock.Rate=10;break;
+                case 'h':case '?':Show(Page.Guide);break;
+                case 'j':ShowRecords();break;
+                case 'c':Centre();break;
+                case 'f':Focus(selected<0?0:selected);break;
+                case 'p':Show(Page.Residents);break;
+                case 'n':Show(Page.Scenes);break;
+                case 'm':Show(Page.Map);break;
+                case 'g':if(selected<0)Select(0);Show(Page.Purse);break;
+                case 'b':if(World.Towns.Count>1)Show(Page.Provinces);break;
+                case 'l':Show(Page.Dreams);break;
+                case 'k':if(World.IsRealm)Show(Page.Army);break;
+                case 't':if(World.IsRealm)OpenKeeper(selected);break;
+                case 'i':if(selected<0)Select(0);Show(Page.Details);break;
+                case 'a':if(World.Data.controlled>=0){Select(World.Data.controlled);Show(Page.Actions);}break;
+                case 's':if(Saves!=null)Show(Page.Preferences);break;
+            }
+        }
+        void OpenRing(int who,float x,float y)
+        {
+            Select(who);ringX=x;ringY=y;Show(Page.Ring);
+        }
+        void MoveCamera(V at)
+        {
+            Camera.focus=P(Math.Clamp(at.X,-30,54),Math.Clamp(at.Y,0,2),Math.Clamp(at.Z,-27,37));
+        }
+        Spot Ground(float x,float y)
+        {
+            var v=Camera.OnPlane(x/W,y/H);
+            for(int i=0;i<3;i++)
+                v=Camera.OnPlane(x/W,y/H,Town.Height(new Spot(v.X,v.Z)));
+            return new Spot(v.X,v.Z);
+        }
+        partial void React(int kind,float x,float y,float delta,int key)
+        {
+            if(kind==5){Key(key);return;}
+            if(kind==6){Save(Archive.Auto,true);return;}
+            mx=x;my=y;
+            if(kind==0 && down)
+            {
+                if(Math.Abs(x-downX)+Math.Abs(y-downY)>4)dragging=true;
+                if(!dragging)return;
+                follow=-1;
+                V d=Camera.OnPlane(downX/W,downY/H)-Camera.OnPlane(x/W,y/H);
+                MoveCamera(dragOrigin+d);
+                return;
+            }
+            if(kind==4)
+            {
+                if(MenuVisible)
+                {
+                    if((page==Page.Register||page==Page.Person||page==Page.Residents||page==Page.Relations||page==Page.Almanac||page==Page.Purse) && Math.Abs(delta)>.015f)
+                        {anchorEntry=-1;offset=Math.Max(0,offset-Math.Sign(delta));}
+                    return;
+                }
+                V before=Camera.OnPlane(x/W,y/H);
+                Camera.height=Math.Clamp(Camera.height*(float)Math.Exp(-delta*.095f),2.2f,25f);
+                Camera.width=Camera.height*W/H;
+                if(follow<0)MoveCamera(Camera.focus+before-Camera.OnPlane(x/W,y/H));
+                return;
+            }
+            if(kind==3)
+            {
+                down=dragging=false;
+                if(MenuVisible){Close();return;}
+                int id=Pick(x,y);
+                if(World.RescuePending(Get(id))){Select(id);Show(Page.Chapel);}
+                else if(id>=0)OpenRing(id,x,y);
+                else if(World.Data.controlled>=0)OpenRing(World.Data.controlled,x,y);
+                return;
+            }
+            if(kind==1)
+            {
+                down=dragging=false;
+                for(int i=hits.Count-1;i>=0;i--)
+                {
+                    var hit=hits[i];
+                    if(hit.Contains(x,y)){Click(hit.button,hit.arg);return;}
+                }
+                if(MenuVisible){Close();return;}
+                downX=x;downY=y;dragOrigin=Camera.focus;down=true;
+            }
+            if(kind==2 && down)
+            {
+                down=false;
+                if(dragging){dragging=false;return;}
+                int who=Pick(x,y);
+                if(World.RescuePending(Get(who))){Select(who);Show(Page.Chapel);return;}
+                if(World.Data.controlled>=0)
+                {
+                    if(who==World.Data.controlled){Select(who);Show(Page.Actions);}
+                    else if(Get(World.Data.controlled)?.battle>=0)Message("画面下のボタンから戦い方を選べます");
+                    else if(!World.Direct(Ground(x,y),who))Message("そこには行けません");
+                    else Select(World.Data.controlled);
+                    return;
+                }
+                if(who!=follow)follow=-1;
+                Select(who);
+            }
+        }
+
+        void Click(Button button,int value)
+        {
+            var p=SelectedPerson;
+            switch(button)
+            {
+                case Button.Close:Close();break;
+                case Button.Decision:Show(Page.Dreams);break;
+                case Button.ToggleAI:EnableLocal(!LocalEnabled);break;
+                case Button.Reflect:if(!ReflectNow(value)){Close();Message("今は選べる夢がありません");}break;
+                case Button.Back:Back();break;
+                case Button.Follow:
+                    if(follow==selected){follow=-1;Close();}
+                    else Focus(selected);
+                    break;
+                case Button.Star:
+                    if(p==null)break;
+                    p.favorite=!p.favorite;
+                    Message(p.name+(p.favorite?"をお気に入りに追加しました":"をお気に入りから外しました"));Close();
+                    break;
+                case Button.Control:
+                    if(World.Data.controlled==selected){World.Release();Close();Message("本人の判断に任せました");}
+                    else if(World.Possess(selected)){Focus(selected);if(p.battle<0)Message("左クリックで行き先を指定   /   Esc で憑依を解除");}
+                    else {Close();Message("今は憑依できません");}
+                    break;
+                case Button.Give:Show(Page.Goals);break;
+                case Button.Choose:
+                    if(World.GiveDream(selected,(Dream)value)){Close();Message("新しい夢を託しました");}
+                    else {Close();Message("今はその夢を選べません");}
+                    break;
+                case Button.Inspect:Select(value);Show(Page.Person);break;
+                case Button.Chapel:Select(value);Show(Page.Chapel);break;
+                case Button.WalkToChapel:
+                    if(value!=World.Data.controlled || !World.MaySupport(p,Get(value)) ||
+                        !World.Direct(Town.At(Place.Church)))Message("今は教会へ向かえません");
+                    else follow=value;
+                    break;
+                case Button.Support:
+                    if(World.Sponsor(p,value))
+                    {
+                        Focus(p.id,true);
+                        Message(p.name+"が戻ってきました");
+                    }
+                    else Message("状況が変わったため、支払いを取りやめました");
+                    break;
+                case Button.Records:ShowRecords();break;
+                case Button.Almanac:RecordBrowser(true);break;
+                case Button.Latest:Show(Page.Register);break;
+                case Button.HistoryTopic:historyTopic=value;dirtyHistory=true;anchorEntry=-1;offset=0;break;
+                case Button.HistoryYear:ChangeYear(value);break;
+                case Button.YearRegions:Show(Page.YearRegions);break;
+                case Button.HistoryRegion:historyRegion=value;dirtyHistory=true;RecordBrowser(false);break;
+                case Button.HistoryEvent:
+                    if((uint)value<excerpts.Count)ReadEntry(excerpts[value].e.id,excerpts[value].region);
+                    break;
+                case Button.HistoryEnd:offset=value;anchorEntry=-1;break;
+                case Button.WorldEvent:ReadEntry(value);break;
+                case Button.PinEvent:ShowLinkedRecord(value);break;
+                case Button.PinLife:VisitParticipant(value);break;
+                case Button.EventPlace:
+                    if(recordRegion==World.Region || VisitRegion(recordRegion))GoToRecord(value);
+                    break;
+                case Button.NotifyEvent:
+                    notifyTime=0;
+                    if(notice!=null)JumpNews(noticeTown,notice);
+                    break;
+                case Button.Provinces:Show(Page.Provinces);break;
+                case Button.ToRegion:VisitRegion(value);break;
+                case Button.Freight:Show(Page.Freight);break;
+                case Button.Trader:VisitMerchant(value);break;
+                case Button.ProvinceNews:ReadProvinceNews(value);break;
+                case Button.Filter:censusFilter=value;offset=0;break;
+                case Button.Memories:Select(value);Show(Page.Relations);break;
+                case Button.Centre:Centre();break;
+                case Button.Speed:clock.Rate=value;break;
+                case Button.Residents:Show(Page.Residents);break;
+                case Button.Guide:Show(Page.Guide);break;
+                case Button.Scenes:Show(Page.Scenes);break;
+                case Button.Tactic:World.Command((Order)value);break;
+                case Button.New:ChangeScene(value);break;
+                case Button.Save:case Button.Load:case Button.Accept:case Button.Settings:SaveClick(button,value);break;
+                case Button.Next:anchorEntry=-1;offset+=value;break;
+                case Button.Prev:anchorEntry=-1;offset=Math.Max(0,offset-value);break;
+                case Button.Find:
+                    notifyTime=0;
+                    if(Get(value)!=null)Focus(value,true);
+                    break;
+                case Button.Home:
+                    if(p!=null){follow=-1;MoveCamera(P(p.home,1));Close();}
+                    break;
+                default:MoreButtons(button,value);break;
+            }
+        }
+        partial void MoreButtons(Button button,int value);
+
+        partial void PreviewUI(string camera,string mode,int w,int h)
+        {
+            W=w;H=h;
+            foreach(var t in World.Towns)previousEvents[t.Region]=t.Data.eventCount;
+            switch(mode)
+            {
+                case "orders":World.Possess(0);Focus(0,true);break;
+                case "ring":var at=Position(World.Hero);OpenRing(0,at.X,at.Y);break;
+                case "panel":mx=W/2;my=H-1;atEdge=1;panel=true;break;
+                case "bubble":Select(0);break;
+                case "follow":Focus(0,true);break;
+                case "people":Show(Page.Residents);break;
+                case "journal":ShowRecords();break;
+                case "archive":RecordBrowser(true);break;
+                case "realm":RecordBrowser(true);historyTopic=5;ChangeYear(-1);break;
+                case "families":RecordBrowser(true);historyTopic=2;ChangeYear(-1);break;
+                case "changes":RecordBrowser(true);historyTopic=6;ChangeYear(-1);break;
+                case "person":Select(0);Show(Page.Person);break;
+                case "rescue":Select(14);Show(Page.Person);break;
+                case "chapel":Select(14);Show(Page.Chapel);break;
+                case "goals":Select(0);Show(Page.Goals);break;
+                case "scenes":Show(Page.Scenes);break;
+                case "details":Select(0);Show(Page.Details);break;
+                case "actions":World.Possess(0);Select(0);Show(Page.Actions);break;
+                case "jobs":Select(0);Show(Page.Jobs);break;
+                case "ai":Show(Page.Dreams);break;
+                case "court":Show(Page.Army);break;
+                case "tamer":OpenKeeper(11);break;
+                case "history":ReadEntry(World.Data.eventCount);break;
+                case "ties":Select(World.Count>7?7:0);Show(Page.Relations);break;
+                case "tree":Select(World.Count>9?7:0);Show(Page.Household);break;
+                case "map":Show(Page.Map);break;
+                case "regions":Show(Page.Provinces);break;
+                case "freight":Show(Page.Freight);break;
+                case "market":World.Possess(0);Select(0);Show(Page.Market);break;
+                case "purse":Select(World.Count>7?7:0);Show(Page.Purse);break;
+                case "guide":Show(Page.Guide);break;
+                case "save":Show(Page.Preferences);break;
+            }
+        }
+    }
+}

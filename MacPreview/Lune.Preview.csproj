@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>9.0</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <NuGetAudit>false</NuGetAudit>
+    <AssemblyName>Lune</AssemblyName>
+    <AppHostDotNetSearch>AppRelative;Global</AppHostDotNetSearch>
+    <AppHostRelativeDotNet>../Resources/runtime</AppHostRelativeDotNet>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Lune/Assets/Scripts/World/**/*.cs" LinkBase="World" />
+    <Compile Include="../Lune/Assets/Scripts/Art/**/*.cs" LinkBase="Art" />
+    <Compile Include="../Lune/Assets/Scripts/Play/**/*.cs" LinkBase="Play" />
+  </ItemGroup>
+</Project>

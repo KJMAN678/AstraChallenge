@@ -1,0 +1,340 @@
+using System;
+using System.IO;
+using Lune.Play;
+using UnityEngine;
+using Stopwatch=System.Diagnostics.Stopwatch;
+
+namespace Lune.Player
+{
+    // These checks run through the same standalone runtime, serializer and renderer as a game.
+    // The player's archive is never opened by diagnostic runs.
+    public sealed partial class LunePlayer
+    {
+        bool diagnostic,finished,checkPlay;
+        double[] samples;
+        void FailCheck(Exception problem)
+        {
+            finished=true;
+            Debug.LogError("LUNE_CHECK failed "+problem);
+            Application.Quit(1);
+        }
+        static void Expect(bool ok,string label)
+        {
+            if(!ok)throw new InvalidDataException(label);
+        }
+        void PrepareTest()
+        {
+            Debug.Log($"LUNE_ENV Unity={Application.unityVersion} version={Application.version} editor={Application.isEditor} renderer={SystemInfo.graphicsDeviceType} target={Application.persistentDataPath}/Lune");
+            if(Option("check")!="live" && int.TryParse(Option("bench"),out int count) && count>0)
+            {
+                samples=new double[Math.Clamp(count,30,36000)];
+                Application.targetFrameRate=-1;
+            }
+            checkPlay=Option("check")=="editor";
+            if(Option("check")=="runtime" || checkPlay)VerifyPlayer();
+            var source=Option("from");
+            if(source!="")
+            {
+                var timer=Stopwatch.StartNew();
+                var snapshot=new Archive(source).Read(Archive.Auto,out bool backup);
+                game.SetWorld(snapshot.restored);
+                Debug.Log($"LUNE_READ date={game.World.Date} alive={game.World.Population} towns={game.World.Towns.Count} backup={backup} elapsed={timer.Elapsed.TotalSeconds:F3}s");
+            }
+            if(int.TryParse(Option("region"),out int index))Expect(game.VisitRegion(index,false),"region");
+            if(Option("check")=="archive")CheckArchive(game);
+        }
+        void TestView()
+        {
+            if(int.TryParse(Option("rate"),out int rate) && Array.IndexOf(Playback.Speeds,rate)>=0)game.clock.Rate=rate;
+            if(int.TryParse(Option("who"),out int id))game.Focus(id,true);
+            if(Option("ai")=="on")
+            {
+                game.EnableLocal(true);
+                Expect(game.ReflectNow(game.Selected>=0?game.Selected:0),"No local prompt");
+                if(Option("ui")=="ai")game.Input(5,0,0,0,'l');
+            }
+        }
+        void Report(long start,double ms)
+        {
+            Array.Sort(samples);
+            var w=game.World;
+            double P(double q)=>samples[(int)Math.Ceiling(q*samples.Length)-1];
+            double memory=UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()/1048576d;
+            Debug.Log($"LUNE_BENCH {w.Data.scene} {Screen.width}x{Screen.height} {SystemInfo.graphicsDeviceName} MSAA={QualitySettings.antiAliasing} frames={samples.Length} fixed_dt=1/60 rate={game.clock.Rate} world_s={(w.Now-start)/(double)World.Hz:F2} towns={w.Towns.Count} alive={w.Population} in_view={game.OnScreen} mean_ms={ms/samples.Length:F3} median_ms={P(.5):F3} p95_ms={P(.95):F3} p99_ms={P(.99):F3} max_ms={P(1):F3} unity_alloc_MiB={memory:F1} gc_heap_MiB={GC.GetTotalMemory(false)/1048576d:F1}");
+        }
+        // A wall-clock run at the normal 60 Hz cap exercises real automatic saves.
+        string liveFolder;
+        Stopwatch liveTimer;
+        double liveSeconds,livePrevious;
+        long liveStart,liveAtSave;
+        readonly System.Collections.Generic.List<double> liveFrames=new System.Collections.Generic.List<double>();
+        void BeginLive()
+        {
+            liveFolder=Path.Combine(Path.GetTempPath(),"Lune.Live."+Guid.NewGuid().ToString("N"));
+            game.Saves=new Archive(liveFolder);
+            liveStart=game.World.Now;
+            Debug.Log($"LUNE_LIVE start scene={game.World.Data.scene} alive={game.World.Population} rate={game.clock.Rate} date={game.World.Date}");
+            liveTimer=Stopwatch.StartNew();
+        }
+        void TickLive()
+        {
+            double now=liveTimer.Elapsed.TotalMilliseconds;
+            liveFrames.Add(now-livePrevious);
+            livePrevious=now;
+            double dt=Math.Min(.2,Time.unscaledDeltaTime);
+            game.Frame(dt,width,height);
+            liveSeconds+=dt;
+            if(liveAtSave==0 && game.AutoSaving)
+            {
+                liveAtSave=game.World.Now;
+                Debug.Log($"LUNE_AUTOSAVE started at {liveSeconds:F3}s tick={liveAtSave}");
+            }
+        }
+        void FinishLive()
+        {
+            liveTimer.Stop();
+            var elapsed=liveTimer.Elapsed.TotalSeconds;
+            liveTimer=null;
+            double progress=(game.World.Now-liveStart)/(double)World.Hz;
+            Expect(liveSeconds>=185 && liveAtSave!=0 && game.FinishAutoSave(),"timed autosave");
+            Expect(Math.Abs(progress-game.clock.Rate*liveSeconds)<.051,"simulated clock");
+            var disk=game.Saves;
+            var at=disk.Read(Archive.Auto,out bool backup).restored;
+            Expect(!backup && at.Now==liveAtSave && game.World.Now>at.Now && game.World.Towns.Count==at.Towns.Count,"autosave instant");
+            long gap=game.World.Now-at.Now;
+            for(long i=0;i<gap;i++)at.Step();
+            Compare(game.World,at);
+            game.Saves=null;
+            liveFrames.Sort();
+            double Percentile(double q)=>liveFrames[(int)Math.Ceiling(q*liveFrames.Count)-1];
+            Debug.Log($"LUNE_LIVE PASS real_s={elapsed:F3} game_s={progress:F2} saved_tick={liveAtSave} replay_s={gap/(double)World.Hz:F3} resolution={Screen.width}x{Screen.height} capped={Application.targetFrameRate} frames={liveFrames.Count} fps={liveFrames.Count/elapsed:F2} median_ms={Percentile(.5):F3} p95_ms={Percentile(.95):F3} p99_ms={Percentile(.99):F3} max_ms={Percentile(1):F3} alive={game.World.Population} local={game.World.Living.Count} visible={game.OnScreen} date={game.World.Date}");
+        }
+        static void Compare(World w,World copy)
+        {
+            Expect(w.Region==copy.Region && w.Towns.Count==copy.Towns.Count,"regional index");
+            foreach(var a in w.Towns)
+            {
+                var b=copy.Towns[a.Region];
+                Expect(a.Now==b.Now && a.Data.rng==b.Data.rng && a.Data.eventCount==b.Data.eventCount &&
+                       a.Count==b.Count && a.Living.Count==b.Living.Count && a.Data.purses.Count==b.Data.purses.Count,
+                       "replay of "+a.Region+" at "+a.Now);
+                foreach(var purse in a.Data.purses)Expect(purse.gold==b.Data.purses[purse.id].gold,"household funds");
+                foreach(var p in a.Living)
+                {
+                    var q=b.PersonAt(p.id);
+                    Expect(p.name==q.name && p.act==q.act && p.hp==q.hp && p.pos.x==q.pos.x && p.pos.z==q.pos.z &&
+                           p.Ground.Distance(q.Ground)<.0001f && p.Stop.Distance(q.Stop)<.0001f,
+                           "resident "+p.name+" in "+a.Region);
+                }
+            }
+        }
+        static void CheckArchive(Game g)
+        {
+            string folder=Path.Combine(Path.GetTempPath(),"Lune.Verify."+Guid.NewGuid().ToString("N"));
+            var disk=new Archive(folder);
+            var previous=g.Saves;
+            try
+            {
+                g.Saves=disk;
+                var before=g.World;
+                long tick=before.Now;
+                var timer=Stopwatch.StartNew();
+                Expect(g.BeginAutoSave() && !g.BeginAutoSave(),"single auto writer");
+                double freeze=timer.Elapsed.TotalMilliseconds;
+                for(int i=0;i<World.Hz*20;i++)before.Step();
+                Expect(g.FinishAutoSave(),"write while playing");
+                double wait=timer.Elapsed.TotalSeconds;
+                timer.Restart();
+                var restored=disk.Read(Archive.Auto,out bool backup).restored;
+                double load=timer.Elapsed.TotalSeconds;
+                Expect(!backup && restored.Now==tick,"save boundary");
+                for(int i=0;i<World.Hz*20;i++)restored.Step();
+                Compare(before,restored);
+                int entries=0;
+                foreach(var t in before.Towns)entries+=t.Data.eventCount;
+                Debug.Log($"LUNE_ARCHIVE OK towns={before.Towns.Count} region={before.Region} alive={before.Population} facts={entries} tick={tick} replay=20s freeze_ms={freeze:F3} write_and_sim_s={wait:F3} read_s={load:F3} disk_MiB={new FileInfo(disk.PathFor(Archive.Auto)).Length/1048576d:F2}");
+            }
+            finally
+            {
+                g.FinishAutoSave();g.Saves=previous;
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+        static void CheckStops(Game game)
+        {
+            // Read an old layout with two pairs sharing the bench and its back.
+            var w=new World(Scenario.Village);
+            w.Data.living=true;
+            foreach(var p in w.Living)
+            {
+                p.ClearApproach();p.pos=p.home;p.onDuty=false;w.SetAct(p,Intent.Rest,60);
+            }
+            foreach(int id in new[]{2,12,6,10})
+            {
+                var p=w.PersonAt(id);
+                p.pos=p.job==Profession.Mage?Town.Seat:Town.Seats[2];
+                w.SetAct(p,p.job==Profession.Mage?Intent.Read:Intent.Play,60);
+            }
+            w.Data.stopsAssigned=false;
+            game.SetWorld(w);game.clock.Reset();
+            game.Camera.focus=new System.Numerics.Vector3(2.06f,.95f,1.41f);game.Camera.height=5.5f;
+            Expect(game.Save(Archive.Quick,true) && game.Load(Archive.Quick,true),"legacy positions");
+            game.Frame(0,1280,720);
+            w=game.World;
+            var guest=w.PersonAt(12);
+            Expect(w.Mage.Ground.Distance(guest.Ground)>.75f &&
+                w.PersonAt(6).Ground.Distance(w.PersonAt(10).Ground)>.75f &&
+                game.Drawables.FindAll(x=>x.visible && x.mesh.label=="Book").Count==2,"two books and two distinct viewers");
+            var pt=game.Position(guest);
+            game.Input(1,pt.X,pt.Y,0,0);game.Input(2,pt.X,pt.Y,0,0);
+            Expect(game.Selected==12,"select standing reader");
+            var start=guest.Ground;
+            game.clock.Rate=0;game.Frame(1,1280,720);
+            Expect(guest.Ground.Distance(start)<.0001f && w.Now==0,"paused feet");
+            guest.plan=Intent.Play;
+            Expect(w.Go(guest,Intent.Travel,Town.Seats[2]),"walk to crowded spot");
+            game.clock.Rate=1;game.Frame(.35,1280,720);
+            var mid=guest.Ground;var reserved=guest.Stop;
+            Expect(mid.Distance(start)>.01f && game.Save(Archive.Quick,true) && game.Load(Archive.Quick,true),"save approach");
+            guest=game.World.PersonAt(12);
+            Expect(guest.Ground.Distance(mid)<.0001f && guest.Stop.Distance(reserved)<.0001f,"resume approach");
+            game.clock.Rate=10;game.Frame(.8,1280,720);
+            Expect(guest.Ground.Distance(reserved)<.001f && !guest.Walking,"finish approach");
+            Debug.Log("LUNE_STANDING OK legacy layout, two readers, pick, pause, reserve, resume, x10");
+        }
+        static void VerifyPlayer()
+        {
+            string folder=Path.Combine(Path.GetTempPath(),"Lune.Play."+Guid.NewGuid().ToString("N"));
+            var g=new Game(Scenario.Morning){Saves=new Archive(folder)};
+            void Frame(double dt=0)=>g.Frame(dt,1280,800);
+            void Key(int key){g.Input(5,0,0,0,key);Frame();}
+            void Tap(string label)
+            {
+                var b=g.Hud.Find(c=>c.kind==1 && c.text==label);
+                Expect(b.text!=null,"button "+label);
+                float x=b.x+b.w/2,y=b.y+b.h/2;
+                g.Input(1,x,y,0,0);g.Input(2,x,y,0,0);Frame();
+            }
+            int Balance()=>g.World.Wallet(g.World.Hero).gold;
+            try
+            {
+                Frame();Expect(g.Hud.Count==0 && Balance()==100,"hidden opening");
+                var pos=g.Position(g.World.Hero);
+                g.Input(3,pos.X,pos.Y,0,0);Frame();Tap("追跡");
+                Key(32);Frame(1);
+                Expect(g.World.Now==0 && g.Following==0,"radial menu and pause");
+                Key(32);Frame(7);
+                Expect(Balance()==100 && g.World.Data.shop.sales==0,"before payment");
+                Frame(2.45);
+                Expect(Balance()==20 && g.World.Hero.equipped && g.World.Data.shop.revenue==80,"after payment");
+                Key('s');Tap("手動セーブに保存");
+                Frame(22);Expect(g.World.Data.atTrail,"bridge crossing");
+                Expect(g.Load(Archive.Quick) && g.World.Now==189 && g.Following==0 && Balance()==20,"manual load");
+                Frame(22);Expect(g.World.Data.atTrail && g.World.Data.shop.sales==1,"no double billing");
+                Expect(g.Save(Archive.Quick),"replace");
+                File.WriteAllText(g.Saves.PathFor(Archive.Quick),"truncated");
+                Expect(g.Load(Archive.Quick) && g.World.Now==189 && Balance()==20,"backup recovery");
+                Debug.Log("LUNE_SHOP OK 100G -> 20G, 1 sale, 80G revenue, follow, pause, save, travel and backup recovery");
+                Key('n');Tap("星渡りの大陸");Tap("新しく始める");
+                Expect(g.World.Population==1200 && g.Saves.Has(Archive.Before),"new world");
+                Key('b');Tap("港町ベルナ");Key('x');Frame(15.6);
+                Expect(g.World.Region==3 && g.World.Now==3120 && g.World.Towns.Count==16,"clock and atlas");
+                CheckArchive(g);
+                g.Input(6,0,0,0,0);
+                var fresh=new Game(Scenario.Morning){Saves=g.Saves};
+                Expect(fresh.Load(Archive.Auto) && fresh.clock.Rate==10,"quit and reopen");
+                Compare(g.World,fresh.World);
+                Expect(fresh.Load(Archive.Before) && fresh.World.Now==189,"restore previous scene");
+                Key('n');Tap("小さな手");Tap("新しく始める");
+                Frame(1);
+                var infant=g.World.PersonAt(15);
+                Expect(g.World.Data.scene==Scenario.Hearth && infant.guardian==7 && infant.mother==7 && infant.father==3 &&
+                       g.World.Wallet(infant)==g.World.Wallet(g.World.PersonAt(3)),"same household");
+                g.Focus(7,true);Key('i');Tap("家系図");
+                Expect(g.Hud.Exists(c=>c.text=="ルカ") && g.Hud.Exists(c=>c.text==infant.name),"both children");
+                Key('n');Tap("教会の灯");Tap("新しく始める");
+                Frame(1);
+                var guard=g.World.PersonAt(14);
+                Expect(g.World.RecoveryOf(guard)==RevivalStage.Church && g.World.OnCall()!=null &&
+                    g.World.MissingFee(guard)==21 && g.World.Destroyed(3),"at the chapel");
+                pos=g.Position(g.World.Hero);g.Input(3,pos.X,pos.Y,0,0);Frame();Tap("憑依");
+                pos=g.Position(guard);
+                g.Input(1,pos.X,pos.Y,0,0);g.Input(2,pos.X,pos.Y,0,0);Frame();
+                Tap("21Gを負担して蘇生");
+                Expect(g.Following==14 && guard.Alive && Balance()==79 && guard.Recalls(0,MemoryKind.Rescued),"help from a neighbour");
+                Expect(g.Save(Archive.Quick) && g.Load(Archive.Quick) && g.World.PersonAt(14).Alive &&
+                    g.Following==14 && g.World.Data.controlled==0,"control and observation across save");
+                Debug.Log("LUNE_STORIES OK family tree, possession, litter hit, 21G aid, revived, follow and reopen");
+                Key('n');Tap("噴水前の三つの輪");Tap("新しく始める");
+                Frame(15.075);
+                Expect(g.World.Data.scene==Scenario.Juggling && g.World.PersonAt(6).act==Intent.Perform &&
+                    g.World.PersonAt(9).companion==6 && g.World.Count==15,"fountain show");
+                int CountRings()=>g.Drawables.FindAll(p=>p.visible && p.mesh.label.EndsWith(" hoop",StringComparison.Ordinal)).Count;
+                Expect(CountRings()==3,"visible hoops");
+                var blue=g.Drawables.Find(p=>p.visible && p.mesh.label=="Sapphire hoop").position;
+                Expect(blue.Y>3.5f && g.Camera.Project(blue).Y>.065f,"high toss framed");
+                Expect(g.Save(Archive.Quick,true),"save a throw");
+                Key('x');Frame(2);
+                Expect(g.World.PersonAt(6).tasks==1 && CountRings()==0,"paid after bow, no extra props");
+                Expect(g.Load(Archive.Quick),"restore a throw");Frame();
+                var replay=g.Drawables.Find(p=>p.visible && p.mesh.label=="Sapphire hoop");
+                Expect(CountRings()==3 && replay!=null && (replay.position-blue).Length()<.0001f,"sub-frame reconstruction");
+                Key(32);Frame(2);
+                Expect(g.World.Now==301 && (replay.position-blue).Length()<.0001f,"frozen in flight");
+                Key(32);Frame(21);
+                Expect(g.World.PersonAt(9).act!=Intent.Rest && g.World.PersonAt(6).tasks==1,"crowd and work resume");
+                Debug.Log("LUNE_JUGGLING OK menu, three hoops, high throw, save, x10, resume, pause, dispersal");
+                Key('n');Tap("大剣の稽古");Tap("新しく始める");
+                Frame(3.175);
+                int Visible(string name)=>g.Drawables.FindAll(p=>p.visible && p.mesh.label==name).Count;
+                var loan=g.Drawables.Find(p=>p.mesh.label=="Stored greatsword");
+                var target=g.Drawables.Find(p=>p.mesh.label=="Willow and straw");
+                Expect(g.World.Data.scene==Scenario.Sparring && Town.Practising(g.World.Hero)==0 &&
+                    !g.World.Hero.hasSword && !g.World.Hero.equipped && Balance()==100,"training without purchase");
+                Expect(!loan.visible && Visible("Stored greatsword")==2 && Visible("Practice greatsword")==1 &&
+                    Visible("Flying straw")>0,"first stroke");
+                var before=g.Drawables.Find(p=>p.visible && p.mesh.label=="Practice greatsword");
+                var point=before.World(Art.Draw.Y(-Art.TrainingBlade.Length));
+                var bent=target.rotation;
+                var fibre=g.Drawables.Find(p=>p.visible && p.mesh.label=="Flying straw").position;
+                Key('i');
+                Expect(g.Hud.Exists(c=>c.text!=null && c.text.Contains("大剣（稽古場の備品）")),"loan label");
+                Key(27);
+                Expect(g.Save(Archive.Quick,true),"save after the first stroke");
+                Frame(2);
+                Expect(target.rotation!=bent && Visible("Flying straw")==0,"straw settles");
+                Frame(4.01);
+                Expect(Visible("Flying straw")>0 && !loan.visible && g.World.Hero.tasks==0,"second stroke");
+                Expect(g.Load(Archive.Quick),"restore drill");Frame();
+                var restored=g.Drawables.Find(p=>p.visible && p.mesh.label=="Practice greatsword");
+                Expect(restored!=null && (restored.World(Art.Draw.Y(-Art.TrainingBlade.Length))-point).Length()<.0001f &&
+                    target.rotation==bent && !loan.visible && Visible("Stored greatsword")==2 &&
+                    g.Drawables.Exists(p=>p.visible && p.mesh.label=="Flying straw" && (p.position-fibre).Length()<.0001f),
+                    "sub-frame blade, post, rack and straw");
+                Expect(g.World.Hero.next==256,"12.8 seconds on the simulation clock");
+                Frame(9.60);
+                Expect(g.World.Now==255 && !loan.visible && restored.visible,"held to the final tick");
+                Frame(.05);
+                Expect(loan.visible && !restored.visible && g.World.Hero.tasks==1 && !g.World.Hero.hasSword &&
+                    !g.World.Hero.equipped && g.World.Now==256,"return on normal completion");
+                Key('m');Tap("稽古場");
+                foreach(var part in g.Drawables)
+                    if(part.mesh.label=="Stored greatsword" || part.mesh.label=="Willow and straw")
+                    {
+                        var screen=g.Camera.Project(part.position);
+                        Expect(screen.X>.04f && screen.X<.96f && screen.Y>.04f && screen.Y<.96f,"yard map framing");
+                    }
+                Expect(!g.Drawables.Exists(part=>part.visible && part.mesh.label==Town.Houses[(int)Place.Goods].name),
+                       "foreground roof cutaway");
+                Debug.Log("LUNE_SPARRING OK menu, loan label, two impacts, mid-stroke save, replay, return and yard map");
+                CheckStops(g);
+                Debug.Log("LUNE_CHECK PASS runtime");
+            }
+            finally
+            {
+                g.FinishAutoSave();
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+    }
+}
