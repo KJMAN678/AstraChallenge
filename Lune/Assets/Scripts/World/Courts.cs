@@ -35,10 +35,12 @@ namespace Lune
         public long nextTruce;
         public int refusals;
         public int stores=48;
+        public Coronation ceremony;
         public Briefing royal=new Briefing(), black=new Briefing();
         internal Court CopyForSave()
         {
             var copy=(Court)MemberwiseClone();
+            copy.ceremony=ceremony?.Copy();
             copy.royal=royal.Copy();copy.black=black.Copy();
             return copy;
         }
@@ -102,7 +104,7 @@ namespace Lune
             bool Valid(Briefing b)=>b!=null && (uint)b.attacks<=(uint)AttackPolicy.On && Id(b.chair) && Id(b.speaker) && Id(b.pupil) &&
                 b.military>=0 && b.military<=100 && b.protectedStores>=0 && b.seated<=Now &&
                 b.called<=Now && (b.called<0 || b.chair>=0 && b.speaker>=0);
-            if(!Id(Court.king)|| !Id(Court.captain)|| !Id(Court.founder)||!Id(Court.dragon)||!Id(Court.keeper)||
+            if(!ValidCeremony() || !Id(Court.king)|| !Id(Court.captain)|| !Id(Court.founder)||!Id(Court.dragon)||!Id(Court.keeper)||
                !Id(Court.hatchling) || Court.stores<0 || !Valid(Court.royal) || !Valid(Court.black) ||
                Court.nextTruce<0 || (uint)Court.refusals>12 || TrucePending!=(Court.refusals>0) ||
                TrucePending && (Court.nextTruce<=Now || Court.nextTruce-Now>TruceInterval || AutoAttack(true)==AutoAttack(false)))

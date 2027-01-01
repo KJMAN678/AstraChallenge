@@ -122,7 +122,7 @@ namespace Lune.Play
             Text(status,x+16,y+5,w-158,32,18,Gold,0,1);
             string end=World.Regency?"　　期限　"+Terms.Stamp(Get(c.king).diedAt+Realm.RevivalLimit):"";
             Text(familyName+"　　近衛隊長　"+(commander?.name??"不在")+end,x+16,y+37,w-168,28,14,Paper);
-            if(leader!=null)Tag("追いかける",x+w-128,y+15,112,42,Button.Find,leader.id,true);
+            if(leader!=null)Tag("憑依",x+w-128,y+15,112,42,Button.Find,leader.id,true);
             y+=87;
             Text("継承候補",x+13,y,w*.3f,28,15,Paper,0,1);
             Text("兵士の支持",x+w*.35f,y,w*.17f,28,13,Pale);
@@ -149,7 +149,7 @@ namespace Lune.Play
                 Text(age,x+w*.19f,y,w*.16f,row-4,13,p.Adult?Gold:Pale);
                 Gauge(x+w*.35f,rank.guard,Gold);Gauge(x+w*.57f,rank.town,Mint);
                 Text(rank.Total.ToString("0.0"),x+w*.8f,y,48,row-4,16,Paper,0,1);
-                Tag("追跡",x+w-70,y+4,64,row-13,Button.Find,p.id,false,13);y+=row;
+                Tag("憑依",x+w-70,y+4,64,row-13,Button.Find,p.id,false,13);y+=row;
             }
             y=pageY+pageH-169;
             CouncilNotes(false,x,y,w-(family.Count>4?132:0));

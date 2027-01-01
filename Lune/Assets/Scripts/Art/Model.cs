@@ -6,14 +6,14 @@ using static Lune.Art.Draw;
 
 namespace Lune.Art
 {
-    public enum Surface { Solid, Water, Stream, Canopy, Glow, Shade, Grass, Spark, Glass, House, Room, Weather, Vapor, GlowGlass, Vault, Rune }
+    public enum Surface { Solid, Water, Stream, Canopy, Glow, Shade, Grass, Spark, Glass, House, Room, Weather, Vapor, GlowGlass, Vault, Rune, Flare }
     public sealed class Piece
     {
         public Geo mesh;
         public Surface surface;
         public V position;
         public Q rotation=Q.Identity;
-        public float scale=1;
+        public float scale=1,brightness=1;
         public bool visible=true;
         public bool casts=true;
         public Piece(Geo shape, Surface mat=Surface.Solid)

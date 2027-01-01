@@ -30,12 +30,22 @@ static partial class Program
             Check(g.Save(Archive.Quick),"new replaces old");
             File.WriteAllText(disk.PathFor(Archive.Quick),"{");
             Check(g.Load(Archive.Quick) && Fingerprint(g)==original,"fallback to previous good save");
-            g.World.Possess(2);g.World.Direct(Town.Inn);
+            g.Focus(2,true);g.World.Direct(Town.Inn);
             g.Input(6,0,0,0,0);
             Check(disk.Has(Archive.Auto),"quit autosave");
             var manual=Fingerprint(g);Step(7);
             Check(g.Load(Archive.Auto)&& Fingerprint(g)==manual && g.World.Data.controlled==2,"control, route, money and ids persist");
             Check(!g.Load(Archive.Before) && Fingerprint(g)==manual,"missing file changes nothing");
+            // Recreate the two save layouts from before following and possession merged.
+            g.World.Data.guided=false;
+            Check(g.Save(Archive.Before) && g.Load(Archive.Before) && g.World.Data.guided && g.World.Mage.manual,
+                "old manual direction in progress");
+            Tick(g.World,12);
+            Check(g.World.Possessing(g.World.Mage) && !g.World.Mage.manual && g.Following==2,
+                "legacy control resumes autonomous behaviour on arrival");
+            g.World.Release();
+            Check(g.Save(Archive.Before) && g.Load(Archive.Before) && g.World.Possessing(g.World.Mage) &&
+                g.Following==2 && !g.World.Mage.manual,"old camera-only save attaches passively");
             Console.WriteLine("Archive • mid-sale, paths, auto/manual slots, corrupted primary recovery passed");
         }
         finally{if(Directory.Exists(scratch))Directory.Delete(scratch,true);}

@@ -90,6 +90,7 @@ namespace Lune
             if(!IsRealm)return;
             if(p==Captain)AppointCaptain();
             if(p.id!=Court.king)return;
+            CloseCeremony();
             if(CanReturn(p))
             {
                 Note(Fact.Duty,p,$"{p.name}の帰還を待つ三日間、王族と近衛隊長が政務を代行する。",Regent());
@@ -112,6 +113,7 @@ namespace Lune
         }
         void PassCrown(Person previous)
         {
+            CloseCeremony();
             var heirs=Successors(false);
             if(heirs.Count==0)
             {
@@ -123,6 +125,7 @@ namespace Lune
             var next=heirs[0];
             var rating=Confidence(next);
             Court.king=next.id;Court.sovereigns++;
+            Court.ceremony=new Coronation{monarch=next.id};
             next.leavingHome=false;
             if(Available((int)Place.Castle))MoveToCourt(next);
             if(next==Captain)AppointCaptain();

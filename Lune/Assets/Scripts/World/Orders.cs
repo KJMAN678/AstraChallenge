@@ -35,7 +35,7 @@ namespace Lune
             return order==Directive.Defend && (dark?site==Keep || site==Hatchery || site==DarkGate || site==ArenaPost ||
                 site==Ruins:site>=0 || site==Bridge || site==Field);
         }
-        public bool MayCommand(Person p)=>IsRealm && p!=null && p.manual && Data.controlled==p.id &&
+        public bool MayCommand(Person p)=>IsRealm && Possessing(p) &&
             p.CanFight && p.party<0 && p.battle<0 && (p==Ruler || p==King && Available((int)Place.Castle));
         public Briefing Council(bool dark)=>dark?Court.black:Court.royal;
         public int Stores(bool dark)=>dark?Data.army.supplies:Court.stores;

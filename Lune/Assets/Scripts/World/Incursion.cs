@@ -204,6 +204,7 @@ namespace Lune
                 var p=PersonAt(id);p.party=-1;
                 if(!p.Alive)continue;
                 // Keep the historical identity without registering a death.
+                if(Data.controlled==p.id)Release();
                 p.favorite=false;SetAct(p,Intent.Abroad,0);
             }
             populationChanged=true;

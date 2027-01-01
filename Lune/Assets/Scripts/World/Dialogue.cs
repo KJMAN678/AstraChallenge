@@ -63,7 +63,8 @@ namespace Lune
         }
         static Topic Wares(TradeGood good)=>good switch
         {
-            TradeGood.Sword=>Topic.Sword,TradeGood.Armour=>Topic.Shield,
+            TradeGood.Sword or TradeGood.SteelBlade or TradeGood.MoonBlade=>Topic.Sword,
+            TradeGood.Armour or TradeGood.SteelPlate or TradeGood.MoonPlate=>Topic.Shield,
             TradeGood.Remedy=>Topic.Medicine,_=>Topic.Meal
         };
         // Use circumstances the two residents share, with no extra random

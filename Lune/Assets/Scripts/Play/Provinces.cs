@@ -31,6 +31,13 @@ namespace Lune.Play
             if(entry==null)return;
             if(from!=World.Region)VisitRegion(from);
             if(entry.happening!=EventKind.None){CentreOnEvent(entry);return;}
+            if(entry.fact==Fact.Coronation)
+            {
+                Close();follow=-1;watchChase=null;Select(-1);
+                MoveCamera(P(entry.place,1));Camera.height=5.9f;
+                if(RoofsVisible)Message("O で屋根を隠すと玉座の間が見えます");
+                return;
+            }
             if(entry.fact!=Fact.Raid && Get(entry.who)?.Alive==true)Focus(entry.who,true);
             else GoToRecord(entry.id);
         }

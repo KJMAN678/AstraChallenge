@@ -29,14 +29,14 @@ namespace Lune
             Require(Data.chestDay>=0 && Data.chestDay<=Day+1 && Data.chestAt>=0 && Data.chestAt<=Now,"宝物庫");
             for(int i=0;i<BuildingCount;i++)if(HasLoft(i))
                 Require(Town.IsHome(i) && i!=(int)Place.Weapon && i!=(int)Place.Mill,"改装した住宅");
-            Require(Data.eventCount==Data.journal.Count && Reference(Data.controlled),"年表");
+            Require(Data.eventCount==Data.journal.Count && Reference(Data.controlled) && (!Data.guided || Data.controlled>=0),"年表");
             long latest=0;
             for(int i=0;i<Data.journal.Count;i++)
             {
                 var e=Data.journal[i];
                 Require(e!=null && e.id==i+1 && e.time>=latest && e.time<=Now && !string.IsNullOrEmpty(e.line) &&
                     (uint)e.who<Count && Reference(e.other) && Reference(e.third) && ValidPoint(e.place) &&
-                    (uint)e.fact<=(uint)Fact.Outcome && (uint)e.happening<=(uint)EventKind.RedMoon && (e.participants==null || ValidMembers(e.participants)),"出来事");
+                    (uint)e.fact<=(uint)Fact.Coronation && (uint)e.happening<=(uint)EventKind.RedMoon && (e.participants==null || ValidMembers(e.participants)),"出来事");
                 latest=e.time;
             }
             foreach(var p in Data.people)
@@ -47,10 +47,11 @@ namespace Lune
                     talk.end>talk.start && talk.end-talk.start<=DayTicks,"会話");
                 Require(!string.IsNullOrWhiteSpace(p.name) && p.thought!=null && ValidPoint(p.pos) && ValidPoint(p.target) &&
                     ValidPoint(p.home) && p.speed>0 && p.speed<100 && (uint)p.feeling<Settings.Moods.Length &&
-                    (uint)p.aspiring<Terms.Jobs.Length && (uint)p.shopping<5 && p.memories!=null && p.ties!=null &&
-                    p.age>=0 && p.hp>=0 && p.maxHP>0 && p.manual==(p.id==Data.controlled),"人物");
+                    (uint)p.aspiring<Terms.Jobs.Length && (uint)p.shopping<Settings.Goods.Length && p.ValidGear() && p.memories!=null && p.ties!=null &&
+                    p.age>=0 && p.hp>=0 && p.maxHP>0 && (p.id==Data.controlled?p.manual || Data.guided:!p.manual),"人物");
                 Require(Reference(p.mother) && Reference(p.father) && Reference(p.spouse) && Reference(p.guardian) &&
                     Reference(p.partner) && Reference(p.partnerInLove) && Reference(p.raisedBy) && Reference(p.carrier) &&
+                    Reference(p.visit) && Reference(p.orderTarget) && (uint)p.purpose<=(uint)VisitPurpose.FirstSword &&
                     Reference(p.rescuing) && Reference(p.enemy) && Reference(p.castingAt) && Reference(p.taming) &&
                     p.father!=p.id && p.mother!=p.id && p.spouse!=p.id,"人間関係");
                 p.adoptiveParents??=Array.Empty<int>();
@@ -79,10 +80,12 @@ namespace Lune
             var stores=new HashSet<int>();
             void Store(Stock s)
             {
+                s?.UpgradeShelves();
+                int length=Settings.Goods.Length;
                 Require(s!=null && s.building>=0 && PlaceId(s.building) && stores.Add(s.building) &&
-                    Reference(s.owner) && s.amounts?.Length==5 && s.prices?.Length==5 &&
-                    s.inbound?.Length==5 && s.due?.Length==5 && s.sold?.Length==5,"店主");
-                for(int i=0;i<5;i++)Require(s.Count((TradeGood)i)>=0 && s.Price((TradeGood)i)>0 &&
+                    Reference(s.owner) && s.amounts?.Length==length && s.prices?.Length==length &&
+                    s.inbound?.Length==length && s.due?.Length==length && s.sold?.Length==length,"店主");
+                for(int i=0;i<length;i++)Require(s.Count((TradeGood)i)>=0 && s.Price((TradeGood)i)>0 &&
                     s.inbound[i]>=0 && s.due[i]>=0,"在庫");
             }
             Store(Data.shop);foreach(var s in Data.stalls)Store(s);

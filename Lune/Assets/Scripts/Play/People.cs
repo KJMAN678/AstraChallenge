@@ -15,6 +15,7 @@ namespace Lune.Play
             public bool seen;
         }
         readonly Dictionary<int,Body> cast=new Dictionary<int,Body>();
+        Walker VisibleWalker(int id)=>cast.TryGetValue(id,out var body) && body.seen?body.model as Walker:null;
         public int OnScreen {get;private set;}
         int inactiveModels;
         partial void ResetView()
@@ -49,10 +50,11 @@ namespace Lune.Play
             OnScreen=0;
             foreach(var p in World.Data.people)
             {
-                bool patient=World.RescuePending(p);
-                if(!p.Alive && !patient && !cast.ContainsKey(p.id))continue;
+                bool dropping=CombatMotion.Dropping(p,World.Now);
+                bool patient=!dropping && World.RescuePending(p);
+                if(!p.Alive && !patient && !dropping && !cast.ContainsKey(p.id))continue;
                 var v=Camera.Project(Aim(p));
-                bool show=(CanSee(p)||patient) && VisibleInside(p) && v.X>-.09f && v.X<1.09f && v.Y>-.22f && v.Y<1.22f;
+                bool show=(CanSee(p)||patient||dropping) && VisibleInside(p) && v.X>-.09f && v.X<1.09f && v.Y>-.22f && v.Y<1.22f;
                 cast.TryGetValue(p.id,out var body);
                 if(!show)
                 {
@@ -64,7 +66,7 @@ namespace Lune.Play
                     continue;
                 }
                 bool ruler=p==World.Ruler || p==World.King;
-                int key=(p.royal?1<<25:0)+((int)p.form<<21)+(p==World.Captain?1<<24:0)+(patient?1<<20:0)+(ruler?1<<18:0)+(p.age>=64?1<<19:0)+(int)p.job+((int)p.species<<4)+(Math.Min(p.age,18)<<8)+(p.female?65536:0);
+                int key=(p.swordTier<<26)+(p.armourTier<<28)+(p.royal?1<<25:0)+((int)p.form<<21)+(p==World.Captain?1<<24:0)+(patient?1<<20:0)+(ruler?1<<18:0)+(p.age>=64?1<<19:0)+(int)p.job+((int)p.species<<4)+(Math.Min(p.age,18)<<8)+(p.female?65536:0);
                 if(body==null || body.type!=key)
                 {
                     if(body!=null)

@@ -16,6 +16,10 @@ static partial class Program
             if(args.Length>0 && args[0]=="--court-years")return CourtYears(args);
             if(args.Length>0 && args[0]=="--story-raids")return StoryRaids();
             if(args.Length>0 && args[0]=="--truce"){TruceChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
+            if(args.Length>0 && args[0]=="--motion"){MotionChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
+            if(args.Length>0 && args[0]=="--commands"){Controls();TargetChecks();Archiving();Console.WriteLine($"PASS  {assertions} checks");return 0;}
+            if(args.Length>0 && args[0]=="--craft"){Trading();EnterpriseChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
+            if(args.Length>0 && args[0]=="--coronation"){CeremonyChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
             if(args.Length>0 && args[0]=="--courts"){CourtChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
             if(args.Length>0 && args[0]=="--roofs"){RoofChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
             if(args.Length>0 && args[0]=="--events"){EventChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
@@ -30,9 +34,11 @@ static partial class Program
             Market();
             Timing();
             Controls();
+            TargetChecks();
             Archiving();
             AutoSaveChecks();
             Trading();
+            EnterpriseChecks();
             Living();
             Openings();
             Quests();
@@ -44,6 +50,7 @@ static partial class Program
             Stories();
             Performances();
             Sparring();
+            MotionChecks();
             StandingChecks();
             MusicChecks();
             Army();

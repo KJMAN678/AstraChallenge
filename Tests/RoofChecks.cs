@@ -216,8 +216,18 @@ static partial class Program
         game=new Game(Scenario.Continent);
         Check(game.VisitRegion(9,false),"visit Norn");
         Room("inn",711,(int)Place.Inn,13,5);
-        Check(game.VisitRegion(4,false),"visit Rose");
-        Room("inn",2205,(int)Place.Inn,11,11);
+        // Purchasing equipment changes travel plans. Locate an actual full
+        // dormitory instead of assuming a particular family is asleep at 2205s.
+        World dormitory=null;
+        for(int time=712;time<=2600 && dormitory==null;time++)
+        {
+            Tick(game.World,1);
+            dormitory=game.World.Towns.FirstOrDefault(t=>
+                t.Living.Count(p=>p.inside==(int)Place.Inn && p.act==Intent.Sleep)==11 &&
+                t.Living.All(p=>p.inside!=(int)Place.Inn || p.act==Intent.Sleep));
+        }
+        Check(dormitory!=null && game.VisitRegion(dormitory.Region,false),"visit a full dormitory");
+        Room("inn",(int)(game.World.Now/World.Hz),(int)Place.Inn,11,11);
         Console.WriteLine("Rooms • 5 family members, 4 diners, mixed party of 13 and 11 sleepers individually selectable");
     }
 }

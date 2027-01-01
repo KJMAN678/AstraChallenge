@@ -7,8 +7,14 @@ namespace Lune
         public bool DirectAction(Intent intent)
         {
             Person p=PersonAt(Data.controlled);
-            if(p==null || !p.manual || p.party>=0 || p.battle>=0 ||!p.CanFight)return false;
+            if(p==null || p.party>=0 || p.battle>=0 ||!p.CanFight)return false;
             if(p.IsCreature && intent!=Intent.Play && intent!=Intent.Sleep && intent!=Intent.Eat && intent!=Intent.Social)return false;
+            if(intent==Intent.Work && !p.CanWork || intent==Intent.Change && !p.wantsJob ||
+               intent==Intent.Shop && FindShop(p,TradeGood.Ration)==null || p.rescuing>=0)return false;
+            if(intent!=Intent.Work && intent!=Intent.Sleep && intent!=Intent.Eat && intent!=Intent.Social &&
+               intent!=Intent.Play && intent!=Intent.Bath && intent!=Intent.Toilet && intent!=Intent.Shop && intent!=Intent.Change)return false;
+            TakeControl(p);
+            NoLongerBusy(p);
             if(p.IsCreature)
             {
                 if(intent==Intent.Play)return Direct(p.home);
@@ -17,7 +23,6 @@ namespace Lune
             }
             // A deliberate change to an actor's routine ends the introductory trip.
             if(p.id<3&&!Data.living)Data.living=true;
-            NoLongerBusy(p);
             if(IsRealm && !p.IsCreature && CastleRoutine(p,intent))return true;
             if(IsRealm && p.army && !p.IsCreature && (intent!=Intent.Work||p.CanWork) && (intent!=Intent.Change || p.wantsJob) &&
                 GarrisonPlan(p,new Choice(intent,1,"憑依")))return true;

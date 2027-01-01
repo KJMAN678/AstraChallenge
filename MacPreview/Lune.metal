@@ -70,6 +70,9 @@ float obscured(float3 w,float3 n,depth2d<float> shadow, constant Uniforms& u) {
     for(int i=0;i<9;i++)lit+=shadow.sample_compare(sample,uv+diskOffsets[i]*px*2.2f,z);
     return mix(1.f,lit/9.f,weight);
 }
+fragment float4 flareFrag(Raster in [[stage_in]],constant float& brightness [[buffer(2)]]) {
+    return float4(in.color*brightness,0.);
+}
 fragment float4 shapeFrag(Raster in [[stage_in]], constant Uniforms& u [[buffer(1)]],
         depth2d<float> shadows [[texture(0)]]) {
     float3 w=in.world,n=normalize(in.normal),s=u.sun.xyz;

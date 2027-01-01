@@ -234,7 +234,9 @@ namespace Lune.Art
             if(other?.act!=Intent.Nest || other.Ground.Distance(p.Ground)>2.18f)nuzzle=0;
             float soon=beside && baby?Smooth((age-5)*.55f):1;
             float noseBow=beside && mother?Smooth((age-.7f)/3.32f)*(1-Smooth((age-6)/2)):0;
-            bool asleep=p.act==Intent.Fallen || p.act==Intent.Sleep || p.act==Intent.Camp;
+            bool falling=CombatMotion.Dropping(p,w.Now);
+            float fall=falling?Smooth(((w.Now-p.fallenAt+fraction)/World.Hz-.08f)/.32f):0;
+            bool asleep=(!falling && p.act==Intent.Fallen) || p.act==Intent.Sleep || p.act==Intent.Camp;
             bool eating=p.act==Intent.Eat;
             bool play=p.act==Intent.Play && !p.Walking;
             bool nestling=young && beside;
@@ -246,25 +248,33 @@ namespace Lune.Art
             float cycle=(p.WalkDistance+p.Velocity.Length*fraction/World.Hz)/(.78f*size);
             float phase=cycle*Tau;
             float breath=Sin(t*(young?4.3f:2.46f)+p.id);
-            float hit=CombatMotion.Pulse(p,w.Now+fraction);
+            var attack=new CombatMotion(p,w.Now,fraction);
+            float hit=attack.drive,load=attack.coil,leap=attack.air,kick=attack.recoil;
             float flap=bird?Sin((walk>.3f?13.9f:3.36f)*t):Sin(t*(young?8.3f:3.14f));
             float perch=bird && asleep && p.Ground.Distance(CastlePlan.Perch)<.53f?1:0;
             float level=perch*2.28f+(bird?walk*(.545f+.066f*flap):0);
+            level+=leap*(bird?.84f:.41f);
             if(nestling)level+=(1-soon)*.44f+.14f*Sin(soon*Tau*.5f);
-            float height=level+(asleep?.311f:.627f)+.018f*breath-.023f*walk*Cos(phase*2)-.096f*hit;
+            float height=level+(asleep?.311f:.627f)+.018f*breath-.023f*walk*Cos(phase*2)-.096f*hit-.103f*load-.322f*fall;
             V origin=BodyRoot(p)+P(p.Velocity)*(fraction/World.Hz);
             if(perch>0)origin+=Z(.87f*perch);
             if(nestling)origin=V.Lerp(P(CastlePlan.Nest,.024f),origin,soon);
             var facing=Rotation(yaw);
-            var rotation=facing*Rotation(walk*Sin(phase)*3,hit*16+walk*2.3f*Cos(phase*2),
+            var rotation=facing*Rotation(walk*Sin(phase)*3,hit*22-17*leap-13*load-17*kick+9*fall+walk*2.3f*Cos(phase*2),
                 (walk*3.8f+1.4f)*Sin(phase)+(nestling?10*Sin(t*6.67f)*tremble:0));
-            var root=origin+V.Transform(P(0,height,hit*.195f)*size,facing);
+            var basePoint=origin+V.Transform(Z(size*(.231f*hit-.13f*load-.12f*kick)),facing);
+            var root=basePoint+Y(height*size);
             body.position=root;body.rotation=rotation;body.scale=size;
             shade.position=origin+Y(.013f);shade.scale=size;shade.rotation=facing;
-            Feet(cycle,height,level,facing,origin);
+            Feet(cycle,height,level,facing,basePoint);
             float idle=asleep?0:1;
             float spread=bird?walk+.5f*(1-walk)*(play?.6f:0):
                 hit*.74f+(play?.372f:0)+(nestling?.42f:.09f)*tremble;
+            if(attack.active)
+            {
+                spread=Math.Max(spread,.96f*attack.weight);
+                flap=load+.65f*leap-hit;
+            }
             for(int i=0;i<2;i++)
             {
                 int s=i*2-1;
@@ -288,6 +298,7 @@ namespace Lune.Art
             var high=bird?P(0,.55f,.287f):P(0,.55f,.701f);
             if(asleep)high=P(.187f,.06f,bird?.281f:.631f);
             else if(eating)high=P(0,(bird?.16f:.032f)+Sin(t*5.92f)*.091f,.77f);
+            high=V.Lerp(high,P(.187f,.06f,bird?.281f:.631f),fall);
             high+=P(.029f*breath,.019f*Cos(t*3.73f)-.235f*noseBow,.119f*hit);
             float nod=asleep?37:eating?39:6+breath*2.83f+18*noseBow-13*hit;
             var look=rotation*Rotation(beside?0:Sin(t*1.71f)*9*idle,nod,nestling?14*Sin(t*5.5f)*tremble:0);
@@ -306,7 +317,7 @@ namespace Lune.Art
             neck.position=throat;neck.rotation=facing*Rotation(0,(float)Math.Atan2(local.Z,local.Y)/Deg);
             neck.scale=Math.Max(.43f*size,axisNeck.Length()/.655f);
             eyes.Place(head,V.Zero);eyes.visible=!asleep && (t+.319f*p.id)%4.75f>.126f;
-            jaw.Place(head,P(0,-.123f,.134f),Rotation(0,hit*26+(eating?11+10*breath:2)+(nestling?tremble*18:0)));
+            jaw.Place(head,P(0,-.123f,.134f),Rotation(0,hit*17+load*31+(eating?11+10*breath:2)+(nestling?tremble*18:0)));
         }
     }
 }

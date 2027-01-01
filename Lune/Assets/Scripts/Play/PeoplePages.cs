@@ -6,10 +6,12 @@ namespace Lune.Play
     public sealed partial class Game
     {
         static readonly string[] Needs={"空腹","眠気","退屈","交流","清潔","排泄","愛情"};
-        static string Weapon(Person p,bool showStored=false)
+        static string EquipmentLabel(Person p,bool showStored=false)
         {
-            if(Town.Practising(p)>=0)return "大剣（稽古場の備品）";
-            return p.equipped?"鉄の剣":showStored && p.hasSword?"鉄の剣（未装備）":"なし";
+            string weapon=Town.Practising(p)>=0?"大剣（稽古場の備品）":
+                p.equipped?p.BladeName:showStored && p.hasSword?p.BladeName+"（未装備）":"";
+            if(p.hasArmour)return weapon==""?p.PlateName:weapon+"・"+p.PlateName;
+            return weapon==""?"なし":weapon;
         }
         void Details()
         {
@@ -52,7 +54,7 @@ namespace Lune.Play
             }
             y+=step*8.3f;
             Line(x,y,x+w,y,Smoke);
-            string equipment=Weapon(p,true)+(p.hasArmour?"・胸当て":"");
+            string equipment=EquipmentLabel(p,true);
             string skills="";
             for(int i=0;i<Settings.SkillNames.Length;i++)
                 if(World.CanUse(p,(Skill)i))skills+=(skills.Length==0?"":"・")+Settings.SkillNames[i];
@@ -69,7 +71,7 @@ namespace Lune.Play
             {
                 if(p.Adult && !p.IsCreature && !p.foreigner)Tag("職歴・転職",x+wide*2,y,wide-7,40,Button.JobMenu,p.id);
                 Tag("夢を託す",x+wide*3,y,wide-7,40,Button.Give);
-                Tag("追跡",x+wide*4,y,wide,40,Button.Find,p.id,true);
+                Tag("憑依",x+wide*4,y,wide,40,Button.Find,p.id,true);
             }
         }
         void Jobs()
@@ -100,9 +102,10 @@ namespace Lune.Play
         void Instructions()
         {
             var p=SelectedPerson;
-            if(p==null||!p.manual){Close();return;}
+            if(!World.Possessing(p)){Close();return;}
             if(p.battle>=0){Close();return;}
-            Sheet(p.name+" に憑依中","移動は地面をクリック。行動を決めた後も、Escで憑依を解除できます。",612,408,Mark.Hand);
+            bool merchant=World.OwnStore(p)!=null,smith=World.CanDevelop(p);
+            Sheet(p.name+" に憑依中","地面で移動、人や物で行動を選べます。M で周辺図、F で本人の位置へ。",612,merchant || smith?461:408,Mark.Hand);
             float x=pageX+25,y=pageY+105,width=(pageW-62)/2;
             int n=0;
             void Choice(string label,Intent intent)
@@ -118,10 +121,12 @@ namespace Lune.Play
                 {
                     Choice("入浴する",Intent.Bath);Choice("お手洗い",Intent.Toilet);
                     if(p.CanWork)Choice("本職の仕事をする",Intent.Work);
+                    if(smith)Tag("装備の開発",x,y+212,pageW-50,43,Button.Workshop,p.id,true);
+                    if(merchant)Tag("商品の仕入れ",x,y+212,pageW-50,43,Button.Stockroom,p.id,true);
                     if(!p.Infant)Tag("買い物に行く",x+(width+12)*(n%2),y+53*(n/2),width,43,Button.Market,p.id);
                 }
             }
-            else Text("同行者が待っています。憑依を解除すると一行が旅を再開します。",x,y,pageW-54,61);
+            else Text("仲間と一緒に旅を続けています。戦闘中は戦い方を指示できます。",x,y,pageW-54,61);
             Tag("人物詳細",x,pageY+pageH-70,width,44,Button.Details,p.id);
             Tag("憑依を解除",x+width+12,pageY+pageH-70,width,44,Button.Control,p.id,true);
         }
@@ -132,6 +137,8 @@ namespace Lune.Play
                 case Page.Details:Details();break;
                 case Page.Purse:Accounts();break;
                 case Page.Market:Shopping();break;
+                case Page.Workshop:Workshop();break;
+                case Page.Stockroom:Stockroom();break;
                 case Page.Jobs:Jobs();break;
                 case Page.Actions:Instructions();break;
                 case Page.Map:Atlas();break;
@@ -151,20 +158,28 @@ namespace Lune.Play
             {
                 case Button.Details:Select(value);Show(Page.Details);break;
                 case Button.Accounts:Select(value);Show(Page.Purse);break;
-                case Button.Market:Select(value);Show(Page.Market);break;
+                case Button.Market:OpenMarket(value);break;
+                case Button.MarketClass:specialMarket=!specialMarket;break;
+                case Button.Workshop:Show(Page.Workshop);break;
+                case Button.Design:
+                    if(World.DirectDesign((TradeGood)value)){Close();Message(Settings.Goods[value]+"の製作を指示しました");}
+                    else Message("材料費と現在の作業を確認してください");
+                    break;
+                case Button.Stockroom:case Button.StockGood:case Button.StockCount:case Button.StockOrder:case Button.StockClass:
+                    StockClick(button,value);break;
                 case Button.Purchase:
-                    if(World.DirectBuy((TradeGood)value))Focus(World.Data.controlled);
+                    if(World.DirectBuy((TradeGood)value,marketSite))Focus(World.Data.controlled);
                     else {Close();Message("在庫や手持ちのお金が変わり、購入できませんでした");}
                     break;
                 case Button.Family:Select(value);Show(Page.Household);break;
                 case Button.JobMenu:Select(value);Show(Page.Jobs);break;
                 case Button.Training:
                     World.RequestTraining(p,(Profession)value);
-                    if(p.manual)World.DirectAction(Intent.Change);
+                    if(World.Possessing(p))World.DirectAction(Intent.Change);
                     Message(p.name+"が"+Terms.Jobs[value]+"を目指します");Close();break;
                 case Button.Act:Select(value);Show(Page.Actions);break;
                 case Button.Atlas:Show(Page.Map);break;
-                case Button.Visit:Visit(value);break;
+                case Button.Visit:ChooseLocation(value);break;
                 case Button.Court:case Button.Keepers:case Button.Volunteer:case Button.JoinArmy:
                 case Button.Befriend:case Button.Assign:case Button.OpenDuel:CourtClick(button,value);break;
                 case Button.Instruct:

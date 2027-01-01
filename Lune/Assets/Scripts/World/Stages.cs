@@ -80,16 +80,7 @@ namespace Lune
             {
                 int index=(Town.Posts+first+i*step)%Town.Posts;
                 mark=Town.Mark(index,pupil.Stature);
-                if(!Town.Walkable(mark,PassableSites))continue;
-                bool occupied=false;
-                foreach(var other in active)
-                {
-                    if(other==pupil)continue;
-                    if(other.act==Intent.Travel && other.plan==Intent.Train && other.target.Distance(mark)<.55f ||
-                        other.act==Intent.Train && other.pos.Distance(mark)<.55f)
-                    {occupied=true;break;}
-                }
-                if(!occupied)return true;
+                if(FreeMark(pupil,mark))return true;
             }
             mark=Town.Training+new Spot(-2.84f+.68f*(pupil.id%4),-2.62f);
             return false;

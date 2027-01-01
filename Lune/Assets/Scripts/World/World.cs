@@ -147,7 +147,11 @@ namespace Lune
                     p.Advance(speed/Hz);
                     if(p.leg<p.approach.Count)p.StepFeet(speed);
                 }
-                if(p.manual && p.Reached && p.act==Intent.Manual){p.moving=false;ArriveManual(p);}
+                if(p.manual && p.Reached && p.act==Intent.Manual)
+                {
+                    p.moving=false;ArriveManual(p);
+                    if(p.visit<0)FinishDirection(p);
+                }
             }
             if(!Data.living)RunMarket();
             StepAdventures();
@@ -157,12 +161,14 @@ namespace Lune
             if(Pending>0 && Now%4==0)PumpDecisions();
             CheckNewStops();
         }
+        void ToBridge(Person p)=>Go(p,Intent.Depart,p==Hero?Town.Exit:Town.Exit+new Spot(-.84f,-.53f),
+            p==Hero?"橋を渡って、東へ！":null);
         void RunMarket()
         {
             var a=Hero;var b=Seller;var c=Mage;
             if(!b.manual && b.Reached && Now>=b.next)
             {
-                if(b.act==Intent.Break)Go(b,Intent.Return,Town.Vendor,"そろそろ店に戻ろう。");
+                if(b.act==Intent.Break || b.act==Intent.Rest)Go(b,Intent.Return,Town.Vendor,"そろそろ店に戻ろう。");
                 else if(b.act==Intent.Return)
                 {
                     SetAct(b,Intent.Tend,4,"お待たせしました。");b.Face(Town.Customer);
@@ -173,12 +179,17 @@ namespace Lune
             if(Data.atTrail){TickAfterDeparture();return;}
             if(Data.groupLeft)
             {
+                // A completed detour leaves the actor resting. Resume the original
+                // walk once, without repeating the departure or leaving a partner behind.
+                if(a.act==Intent.Rest && !a.manual && Now>=a.next)ToBridge(a);
+                if(c.act==Intent.Rest && !c.manual && Now>=c.next)ToBridge(c);
                 if(!Data.crossed && a.pos.x>=Town.FarBank)
                 {
                     Data.crossed=true;
                     Note(Fact.Crossing,a,"一行が石橋を渡った。",c);
                 }
-                if(a.Reached && c.Reached && !a.manual && !c.manual && a.pos.x>=Town.Exit.x-.1f)
+                if(a.Reached && c.Reached && !a.manual && !c.manual && a.act==Intent.Depart && c.act==Intent.Depart &&
+                   a.pos.Distance(Town.Exit)<.1f && c.pos.Distance(Town.Exit)<1.2f)
                 {
                     SetAct(a,Intent.Rest,2,"さあ、ここからだ。");
                     SetAct(c,Intent.Rest,2);
@@ -260,8 +271,7 @@ namespace Lune
             }
             if(c.manual)return;
             Data.groupLeft=true;
-            Go(a,Intent.Depart,Town.Exit,"橋を渡って、東へ！");
-            Go(c,Intent.Depart,Town.Exit+new Spot(-.84f,-.53f));
+            ToBridge(a);ToBridge(c);
             c.startWalking=Now+Hz;
             Note(Fact.Departure,a,"二人は東の石橋へ向けて出発した。",c);
         }

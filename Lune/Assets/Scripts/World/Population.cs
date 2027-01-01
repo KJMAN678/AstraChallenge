@@ -131,7 +131,7 @@ namespace Lune
                     Array.Resize(ref p.experience,Terms.Jobs.Length);
                 }
                 if(p.levels==null ||p.levels.Length!=Terms.Jobs.Length || (uint)p.job>=Terms.Jobs.Length || p.traits==null||p.traits.Length!=16 ||
-                   p.experience==null ||p.experience.Length!=Terms.Jobs.Length ||(uint)p.act>(uint)Intent.Abroad || (uint)p.species>6 ||(uint)p.dream>=Terms.Goals.Length || p.targetPlace>=Town.Houses.Length)
+                   p.experience==null ||p.experience.Length!=Terms.Jobs.Length ||(uint)p.act>(uint)Intent.Coronation || (uint)p.species>6 ||(uint)p.dream>=Terms.Goals.Length || p.targetPlace>=Town.Houses.Length)
                     throw new ArgumentException("住人のデータが読み込めません");
             }
         }

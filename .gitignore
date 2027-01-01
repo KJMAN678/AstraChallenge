@@ -113,6 +113,15 @@ before-switch.json.gz
 !/Evidence/Motion/Bow.png
 !/Evidence/Motion/CrownCut.png
 !/Evidence/Motion/Greatsword.png
+!/Evidence/Motion/JumpCut.png
+!/Evidence/Motion/IceLance.png
+!/Evidence/Motion/Forge.png
+!/Evidence/Motion/CastleDrill.png
+!/Evidence/Motion/Coronation.png
+!/Evidence/Motion/Stockroom.png
+!/Evidence/Motion/Workshop.png
+!/Evidence/Motion/MapActions.png
+!/Evidence/Motion/PersonActions.png
 !/Evidence/Motion/HighToss.png
 !/Evidence/Motion/Loan.png
 !/Evidence/Motion/Rings.png

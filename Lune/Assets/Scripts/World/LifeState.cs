@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Lune
 {
     public enum Housing { Own, Rent, Lodging }
-    public enum TradeGood { Sword, Groceries, Ration, Armour, Remedy }
+    public enum TradeGood { Sword, Groceries, Ration, Armour, Remedy, SteelBlade, SteelPlate, MoonBlade, MoonPlate }
     public enum WhenClosed { Wait, TryAnother, ComeBack }
     public enum Talent { None, Defender, Spark, Craft, Bond, Fortune }
     public enum Skill { Parry, HeavyCut, Publish, Bargain, Fire, Frost, Heal, Return, Hold, Intercept, Command, Bond, Charm, Haste, Temper, Masterwork, Sunblade, Aegis }
@@ -73,8 +73,8 @@ namespace Lune
 
     public static class Settings
     {
-        public static readonly int[] Prices={80,5,8,68,12};
-        public static readonly string[] Goods={"鉄の剣","食材","携帯食","胸当て","薬草"};
+        public static readonly int[] Prices={80,5,8,68,12,118,94,160,134};
+        public static readonly string[] Goods={"鉄の剣","食材","携帯食","胸当て","薬草","鋼の剣","鋼の胸当て","月白の剣","月白の鎧"};
         public static readonly string[] SkillNames={"受け流し","剛剣","呼び込み","値切り","火の矢","氷の槍","癒やし","蘇生",
             "盾の構え","かばう","合図","心を結ぶ","軽業","声援","焼き入れ","名工の一打","暁の剣","仲間の加護"};
         public static readonly string[] Moods={"穏やか","うれしい","感謝","心配","恐れ","怒り","悲しみ","ひらめき"};
@@ -116,6 +116,7 @@ namespace Lune
                 case Intent.Train:case Intent.Change:return "修行";
                 case Intent.March:return "行軍";
                 case Intent.Council:return "軍議";
+                case Intent.Coronation:return "戴冠式";
                 case Intent.Nest:return "竜の孵化";
                 case Intent.Audience:return "謁見";
                 case Intent.Mess:return "会食";

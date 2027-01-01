@@ -109,6 +109,7 @@ namespace Lune
             if(!IsRealm){if(Data.works.Count>0)RebuildTown();return;}
             StepCrown();
             RoyalUpdate();
+            UpdateCeremony();
             TendBeasts();
             if(Now>=Court.nextEgg)PrepareNest(false);
             AttendNest();

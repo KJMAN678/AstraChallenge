@@ -21,7 +21,7 @@ namespace Lune.Play
             Rect(x,y,w,76,Jade,8);
             Text(king==null?"王位のゆくえ":"魔王　"+king.name,x+19,y+6,w-174,33,18,Gold,0,1);
             Text(king==null?coronation:king.JobName+"　／　"+king.Traits,x+19,y+39,w-156,26,14,Paper);
-            if(king!=null)Tag("追いかける",x+w-136,y+17,119,42,Button.Find,king.id,true);
+            if(king!=null)Tag("憑依",x+w-136,y+17,119,42,Button.Find,king.id,true);
             else Tag("決闘場を見る",x+w-136,y+17,119,42,Button.OpenDuel,0,true);
             y+=91;
             Text(king==null?"王位を争う候補":"現王に続く実力者",x,y,267,25,15,Paper,0,1);
@@ -43,7 +43,7 @@ namespace Lune.Play
                 Text(p.act==Intent.Duel?"決闘中":h.winners.Contains(p.id)?"勝ち上がり":p.party>=0?"遠征中":p.deployed?"配属中":
                      p.raisedBy>=0?"相棒":"",x+341,y,99,row-4,13,Mint);
                 Text(World.Power(p).ToString(),x+w-217,y,89,row-4,15,Gold,2,1);
-                Tag("追跡",x+w-98,y+2,98,row-9,Button.Find,p.id);
+                Tag("憑依",x+w-98,y+2,98,row-9,Button.Find,p.id);
                 y+=row;
             }
             CouncilNotes(true,x,pageY+pageH-160,w);
@@ -77,7 +77,7 @@ namespace Lune.Play
             Sheet("相棒の世話",master.name+"　／　育成 "+master.handling+"　　育てた魔物 "+master.coached+
                 "頭　　家計 "+World.Wallet(master).gold+"G",708,528,Mark.Leaf);
             float x=pageX+25,y=pageY+104,w=pageW-50;
-            Tag("テイマーを追跡",x,y,148,39,Button.Find,master.id);
+            Tag("テイマーに憑依",x,y,148,39,Button.Find,master.id);
             if(trainers.Count>1)
             {
                 var next=trainers[(pointer+1)%trainers.Count];
@@ -113,7 +113,7 @@ namespace Lune.Play
                 Text(b.name,x+9,y,142,step-4,16,Paper,0,1);
                 Text(how,x+155,y,99,step-4,14,Pale);
                 Text(b==World.Ruler?"魔王":World.IsContestant(b)?"継承候補":b.deployed?"配属中":"同行中",x+266,y,104,step-4,14,Gold);
-                Tag("追跡",x+w-255,y+2,84,step-9,Button.Find,b.id);
+                Tag("憑依",x+w-255,y+2,84,step-9,Button.Find,b.id);
                 if(b!=World.Ruler && b.party<0 && b.battle<0 && !World.IsContestant(b))
                     Tag(b.deployed?"同行に戻す":"部隊に配属",x+w-159,y+2,153,step-9,Button.Assign,b.id);
                 y+=step;
