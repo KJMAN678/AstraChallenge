@@ -19,6 +19,7 @@ static partial class Program
         if(years<=0)throw new ArgumentOutOfRangeException(nameof(years));
         var w=new World(Scenario.Kingdom,seed);
         var c=w.Court;
+        var ceremonies=new HashSet<int>();
         int sovereign=-1,previous=0,births=0,adoptions=0,adoptedMonarchs=0,dragons=0,nests=0,sorties=0,visits=0,declines=0,heirs=0;
         long vacant=0,interim=0,absent=0,maxAbsent=0,leave=0,bunks=0,away=0;
         long finish=(long)years*World.YearTicks;
@@ -63,6 +64,11 @@ static partial class Program
                     heirs++;
                     if(w.PersonAt(e.who).Adopted)adoptedMonarchs++;
                 }
+                if(e.fact==Fact.Coronation)
+                {
+                    Check(ceremonies.Add(e.who) && w.PersonAt(e.who).royal && e.participants.Length<=4 &&
+                        e.place.Distance(Coronation.Dais)<.01f,"one ceremony for a real ruler");
+                }
                 if(e.fact==Fact.Word && e.line.Contains("が城で"))visits++;
                 if(e.fact==Fact.Word && e.line.Contains("の誘いを断った"))declines++;
             }
@@ -77,8 +83,8 @@ static partial class Program
                     Console.WriteLine($"FIRST_AWAY year={w.Now/(double)World.YearTicks:F4} name={p.name} pos={p.pos} inside={p.inside} start={p.begun} rebuilt={w.Data.rebuilt}");
             }
         }
-        Check(heirs==c.sovereigns-1,"one recorded coronation per royal accession");
-        Console.WriteLine($"COURT_YEAR PASS years={years} seed={seed} living={w.Living.Count} monarchs={c.sovereigns} royal_births={births} adoptions={adoptions} adopted_monarchs={adoptedMonarchs} vacant_s={vacant} regency_s={interim} longest_demon_vacancy_s={maxAbsent}");
+        Check(heirs==c.sovereigns-1 && ceremonies.Count<=heirs,"one recorded accession and at most one public ceremony per ruler");
+        Console.WriteLine($"COURT_YEAR PASS years={years} seed={seed} living={w.Living.Count} monarchs={c.sovereigns} ceremonies={ceremonies.Count} royal_births={births} adoptions={adoptions} adopted_monarchs={adoptedMonarchs} vacant_s={vacant} regency_s={interim} longest_demon_vacancy_s={maxAbsent}");
         Console.WriteLine($"KINGDOM councils={c.royal.meetings} sorties={sorties} relief={c.royal.reliefMeals} barracks_samples={bunks} away_samples={away} town_leave_samples={leave}");
         Console.WriteLine($"OBSIDIAN councils={c.black.meetings} raids={w.Data.army.attacks} relief={c.black.reliefMeals} eggs={w.Data.army.eggs} dragons={dragons} with_parent={nests} gatherings={visits} refused={declines}");
         return 0;
@@ -92,6 +98,7 @@ static partial class Program
         PalaceRoutes();
         PalaceSiege();
         PalaceSuccession();
+        CeremonyChecks();
         Adoption();
         RoyalCounsel();
         CouncilOrders();
@@ -628,7 +635,7 @@ static partial class Program
             var who=game.Position(leader);
             game.Input(3,who.X,who.Y,0,0);DrawUI();
             Choose("憑依");
-            Check(leader.manual && world.Data.controlled==leader.id,"right click sovereign");
+            Check(!leader.manual && world.Data.controlled==leader.id && game.Following==leader.id,"right click sovereign without interrupting duties");
             game.StartPreview(0,dark?"warchamber":"council","none",width,height);DrawUI();
             var table=game.Camera.Project(P((dark?CastlePlan.Black:CastlePlan.Royal).table,.93f));
             Left(table.X*width,table.Y*height);

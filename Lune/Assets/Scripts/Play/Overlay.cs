@@ -107,9 +107,10 @@ namespace Lune.Play
             Text(p.JobName,x-52*k,y+5*k,104*k,21*k,(int)(13*k),Gold,1);
             Area(x-56*k,y-56*k,112*k,112*k,Button.Close,0,true);
 
+            bool linked=World.Possessing(p);
             void Node(int i,string label,Mark icon,Button cmd,int arg=0,bool active=false)
             {
-                float a=i*Tau/(p.manual?6:5),cx=x+Sin(a)*dist,cy=y-Cos(a)*dist;
+                float a=i*Tau/(linked?6:5),cx=x+Sin(a)*dist,cy=y-Cos(a)*dist;
                 bool hot=Area(cx-r,cy-r,r*2,r*2,cmd,arg,true);
                 int col=hot?Gold:active?Jade:Ink;
                 Dot(cx,cy+3,r+1,Night,.36f);Dot(cx,cy,r,active?Mint:Gold);
@@ -117,12 +118,12 @@ namespace Lune.Play
                 Icon(icon,cx,cy-10*k,hot?Ink:active?Mint:Gold,10*k);
                 Text(label,cx-r,cy+3*k,r*2,21*k,(int)((label.Length>4?12:14)*k),hot?Ink:Paper,1,1);
             }
-            Node(0,follow==p.id?"追跡解除":"追跡",Mark.Eye,Button.Follow,0,follow==p.id);
+            Node(0,linked?"憑依解除":"憑依",Mark.Hand,Button.Control,p.id,linked);
             Node(1,"夢を託す",Mark.Leaf,Button.Give);
-            Node(2,p.manual?"憑依解除":"憑依",Mark.Hand,Button.Control,0,p.manual);
+            Node(2,"人物詳細",Mark.Eye,Button.Details,p.id);
             Node(3,"人生記録",Mark.Book,Button.Inspect,p.id);
             Node(4,p.favorite?"登録解除":"お気に入り",Mark.Star,Button.Star,0,p.favorite);
-            if(p.manual)Node(5,"行動",Mark.Sun,Button.Act,p.id);
+            if(linked)Node(5,"行動",Mark.Sun,Button.Act,p.id);
         }
 
         void Speech()
@@ -155,7 +156,7 @@ namespace Lune.Play
                 for(int i=previousEvent;i<entries.Count;i++)
                 {
                     var e=entries[i];
-                    if(e.fact==Fact.WorldEvent && e.happening!=EventKind.None){specialNews=(region,e);continue;}
+                    if(e.fact==Fact.Coronation || e.fact==Fact.WorldEvent && e.happening!=EventKind.None){specialNews=(region,e);continue;}
                     bool global=e.fact==Fact.Adoption || e.fact==Fact.Crown || e.fact==Fact.Raid || e.fact==Fact.Truce;
                     bool important=e.fact==Fact.Goal || e.fact==Fact.Birth || e.fact==Fact.Change ||
                         e.fact==Fact.Marriage || e.fact==Fact.Loss || e.fact==Fact.Revive || e.fact==Fact.Departure;
@@ -173,7 +174,7 @@ namespace Lune.Play
             }
             if(!MenuVisible && specialNews.HasValue)
             {
-                (noticeTown,notice)=specialNews.Value;specialNews=null;notifyTime=12;
+                (noticeTown,notice)=specialNews.Value;specialNews=null;notifyTime=notice.fact==Fact.Coronation?6:12;
             }
             else if(!MenuVisible && notifyTime<=0 && alerts.Count>0)
             {

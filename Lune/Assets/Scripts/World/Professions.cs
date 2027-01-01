@@ -142,6 +142,7 @@ namespace Lune
                     }
                     break;
                 case Profession.Smith:
+                    if(Develop(p))break;
                     if(p.goodsCrafted>=2)
                     {
                         p.goodsCrafted--;income=28; // A trader buys surplus at the gates.

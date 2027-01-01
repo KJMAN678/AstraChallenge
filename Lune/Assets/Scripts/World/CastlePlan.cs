@@ -20,6 +20,7 @@ namespace Lune
         readonly List<Footprint> solids=new List<Footprint>();
         readonly List<Spot> nodes=new List<Spot>();
         readonly List<int[]> links=new List<int[]>();
+        public Spot TargetFace=>training+new Spot(0,1.038f);
         public Spot Speaker=>table+new Spot(1.53f,.06f);
         public Spot Chair=>table+new Spot(-.75f,1.31f);
         public Spot Guest=>table+new Spot(-1.78f,-.52f);

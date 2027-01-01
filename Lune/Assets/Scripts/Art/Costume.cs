@@ -11,7 +11,7 @@ namespace Lune.Art
             Chestnut=0x49231c, Black=0x342429, Buckle=0xdd9d43, Thread=0xe6c38d, Linen=0xefe1bf;
         readonly int cloth,cloth2,hair,skin,lip,boot;
         readonly bool woman,armour,robe,apron,wizard;
-        readonly Piece body,head,wrap,book,sword,shield,shade,tool;
+        readonly Piece body,head,wrap,book,sword,shield,shade,tool,stowedHilt;
         readonly Piece[] thighs=new Piece[2], calves=new Piece[2], feet=new Piece[2],
             sleeves=new Piece[2],bracers=new Piece[2],hands=new Piece[2];
         readonly float size;
@@ -80,10 +80,25 @@ namespace Lune.Art
                 body.mesh.Box(c+Z(.014f),.045f,.165f,.018f,0xffcf55);
                 body.mesh.Box(c+Z(.015f),.114f,.036f,.02f,0xffed9c);
             }
-            if(ruler)Regalia.Crown(head.mesh,P(0,.083f,-.016f),1.02f);
+            if(ruler)
+            {
+                crown=Add("Sovereign crown");
+                Regalia.Crown(crown.mesh,default,1.02f);
+            }
             if(armour||wizard || p.royal)Cloak(wrap.mesh);else if(apron && woman)Skirt(wrap.mesh);else if(apron)Apron(wrap.mesh);
             Grimoire(book.mesh);
-            if(p.Adult){Forge.Sword(sword.mesh);Sheath(shield.mesh);}
+            if(p.Adult)
+            {
+                Forge.Sword(sword.mesh,p.swordTier);
+                Sheath(shield.mesh);
+                stowedHilt=Add("Sheathed hilt");
+                Forge.SwordGrip(stowedHilt.mesh);
+                if(p.swordTier>0)
+                {
+                    int inlay=p.swordTier==1?0xd8b467:0x76ecff;
+                    for(int i=0;i<3;i++)shield.mesh.Pole(Y(-.12f-.066f*i),Y(-.14f-.066f*i),.062f,.062f,inlay,8);
+                }
+            }
             if(p.Adult && p.job==Profession.Warrior)
             {
                 greatsword=Add("Practice greatsword");
@@ -101,7 +116,7 @@ namespace Lune.Art
             }
             if(p.Adult && p.job==Profession.Bard)MakeRings();
             else if(p.Adult)Accessory(tool.mesh);
-            if(p.Adult)MakeBaton();
+            if(p.Adult){MakeBaton();WorkProps();}
             if(p.form==BeastKind.Hearth || captain || p.royal || ruler)CourtDress(p,ruler,captain);
             yaw=p.heading;
         }
@@ -131,6 +146,17 @@ namespace Lune.Art
                     g.Beam(P(.11f*j,.451f,.131f),P(.012f*j,.326f,.171f),.019f,.012f,Buckle);
                     for(int q=0;q<3;q++)g.Ball(P(j*.129f,.29f+q*.04f,.111f),.01f,.01f,.015f,Buckle,5,2);
                 }
+            }
+            if(person.armourTier>0)
+            {
+                int plate=person.armourTier==1?0x52697f:0x204668;
+                int crest=person.armourTier==1?0xebbd77:0x86ecfc;
+                g.Lathe(default,plate,12,new Band(.20f,.178f,.153f),new Band(.302f,.21f,.159f),
+                    new Band(.39f,.23f,.174f,.016f),new Band(.471f,.215f,.146f),new Band(.491f,.133f,.132f));
+                for(int side=-1;side<=1;side+=2)
+                    g.Beam(P(.165f*side,.434f,.144f),P(0,.304f,.186f),.027f,.026f,crest);
+                g.Box(P(0,.39f,.203f),.074f,.074f,.027f,crest,0,0,45);
+                g.Box(P(0,.39f,.221f),.041f,.041f,.013f,plate,0,0,45);
             }
             if(apron)
             {
@@ -341,9 +367,6 @@ namespace Lune.Art
             g.Lathe(default,Chestnut,8,new Band(-.94f,.034f,.027f),new Band(-.84f,.044f,.028f),new Band(-.037f,.061f,.028f));
             g.Pole(Y(-.962f),Y(-.88f),.029f,.051f,Buckle,7);
             g.Pole(Y(-.076f),Y(-.021f),.066f,.064f,Buckle,8);
-            g.Box(default,.261f,.034f,.044f,Buckle);
-            g.Pole(Y(0),Y(.206f),.025f,.028f,Leather);
-            g.Ball(Y(.202f),.037f,.049f,.034f,Buckle);
         }
         void Accessory(Geo g)
         {

@@ -14,9 +14,9 @@ static FrameCallback Frame;
 static InputCallback Input;
 static id<MTLDevice> device;
 struct Mesh { id<MTLBuffer> v,i; NSUInteger count; };
-struct Instance {int mesh,shadow; float transform[8];};
+struct Instance {int mesh,flags; float transform[8],brightness;};
 static std::vector<Mesh> shapes;
-static std::vector<Instance> instances;
+static std::vector<Instance> instances,flares;
 static float camera[64];
 static NSString* const ns(const char *s){return s? [NSString stringWithUTF8String:s]:@"";}
 extern "C" int addShape(const void* vertices,int size,const int *triangles,int n)
@@ -29,7 +29,10 @@ extern "C" void clearShapes(){shapes.clear();}
 extern "C" void displayShapes(const float* cam,const Instance* pieces,int n)
 {
     memcpy(camera,cam,sizeof(camera));
-    instances.assign(pieces,pieces+n);
+    // Draw additive light after opaque depth is complete. The separate list
+    // keeps it out of the shadow map, regardless of actor creation order.
+    instances.clear();flares.clear();
+    for(int j=0;j<n;j++)(pieces[j].flags==2?flares:instances).push_back(pieces[j]);
 }
 struct OverlayCommand {
     int kind,rgb;
@@ -103,8 +106,8 @@ static id<MTLTexture> texture(MTLPixelFormat pf,NSUInteger w,NSUInteger h,NSUInt
     return [device newTextureWithDescriptor:d];
 }
 static id<MTLCommandQueue> queue;
-static id<MTLRenderPipelineState> mainPipeline,shadowPipeline;
-static id<MTLDepthStencilState> depthState;
+static id<MTLRenderPipelineState> mainPipeline,shadowPipeline,flarePipeline;
+static id<MTLDepthStencilState> depthState,readOnlyDepth;
 static id<MTLTexture> depth,multi,shadowMap;
 static const MTLPixelFormat OutputFormat=MTLPixelFormatBGRA8Unorm;
 static int samples;
@@ -135,10 +138,17 @@ static bool setup(NSString *path)
     a.destinationAlphaBlendFactor=MTLBlendFactorOneMinusSourceAlpha;
     mainPipeline=[device newRenderPipelineStateWithDescriptor:d error:&err];
     if(!mainPipeline){NSLog(@"Main: %@",err);return false;}
+    d.fragmentFunction=[lib newFunctionWithName:@"flareFrag"];
+    a.sourceRGBBlendFactor=MTLBlendFactorOne;
+    a.destinationRGBBlendFactor=MTLBlendFactorOne;
+    flarePipeline=[device newRenderPipelineStateWithDescriptor:d error:&err];
+    if(!flarePipeline){NSLog(@"Light: %@",err);return false;}
     auto depthDescriptor=[MTLDepthStencilDescriptor new];
     depthDescriptor.depthCompareFunction=MTLCompareFunctionLessEqual;
     depthDescriptor.depthWriteEnabled=YES;
     depthState=[device newDepthStencilStateWithDescriptor:depthDescriptor];
+    depthDescriptor.depthWriteEnabled=NO;
+    readOnlyDepth=[device newDepthStencilStateWithDescriptor:depthDescriptor];
     shadowMap=texture(MTLPixelFormatDepth32Float,3072,3072,1,MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead);
     return true;
 }
@@ -167,13 +177,20 @@ static void pass(id<MTLCommandBuffer> cmd,id<MTLTexture> out,bool sun)
         [enc setFragmentBytes:camera length:sizeof(camera) atIndex:1];
         [enc setFragmentTexture:shadowMap atIndex:0];
     }
-    for(auto& part:instances)
-    {
-        if(sun && !part.shadow) continue;
+    auto draw=[&](const Instance& part){
         auto& m=shapes[part.mesh];
         [enc setVertexBuffer:m.v offset:0 atIndex:0];
         [enc setVertexBytes:part.transform length:32 atIndex:2];
         [enc drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:m.count indexType:MTLIndexTypeUInt32 indexBuffer:m.i indexBufferOffset:0];
+    };
+    for(auto& part:instances)if(!sun || part.flags==1)draw(part);
+    if(!sun && !flares.empty()){
+        [enc setRenderPipelineState:flarePipeline];
+        [enc setDepthStencilState:readOnlyDepth];
+        for(auto& part:flares){
+            [enc setFragmentBytes:&part.brightness length:sizeof(float) atIndex:2];
+            draw(part);
+        }
     }
     [enc endEncoding];
 }
@@ -189,7 +206,7 @@ static id<MTLCommandBuffer> render(id<MTLTexture> out)
 }
 static void update(double delta,int width,int height)
 {
-    overlay.clear();instances.clear();
+    overlay.clear();
     Frame(delta,width,height);
 }
 static bool snapshot(int w,int h,NSString *output)

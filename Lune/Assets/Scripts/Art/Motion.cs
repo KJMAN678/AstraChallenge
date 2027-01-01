@@ -24,16 +24,37 @@ namespace Lune.Art
         }
         public override void Pose(World world,float dt,float fraction=0)
         {
+            PoseBody(world,dt,fraction);
+            if(stowedHilt!=null)
+            {
+                stowedHilt.visible=shield.visible && !sword.visible;
+                if(stowedHilt.visible)stowedHilt.Place(shield,Y(.096f));
+            }
+            if(crown!=null && !holdingCrown)
+            {
+                crown.visible=person!=world.King || world.Court.ceremony==null;
+                crown.Place(head,CrownSeat);
+            }
+        }
+        void PoseBody(World world,float dt,float fraction)
+        {
+            holdingCrown=false;
             Person p=person;
             float t=(world.Now+fraction)/(float)World.Hz;
             if(p.age<3){PoseYoung(world,t,fraction);return;}
             if(baton!=null)baton.visible=false;
-            if(Performance(world,p,fraction,dt) || CourtGesture(world,p,fraction) ||
+            if(jobProp!=null)jobProp.visible=false;
+            if(jobLight!=null)jobLight.visible=false;
+            if(p.act==Intent.Coronation && CeremonyPose(world,p,dt,fraction) ||
+               Performance(world,p,fraction,dt) || CourtGesture(world,p,fraction) ||
                (p.act==Intent.Rest || p.act==Intent.Play) && p.companion>=0 && Fans(world,p,fraction,dt))
             {thronePose=0;return;}
-            float strike=CombatMotion.Pulse(p,world.Now+fraction);
-            float recoil=Clamp(1-(world.Now+fraction-p.hitAt)/6f);
-            bool casting=p.battle>=0 && (wizard || p.job==Profession.Priest) && p.castingAt>=0;
+            if(CombatMotion.Dropping(p,world.Now))
+            {
+                BuckleAtKnees(p,dt,(world.Now-p.fallenAt+fraction)/World.Hz);return;
+            }
+            if(BattlePose(world,p,dt,fraction))return;
+            float recoil=Clamp(1-(world.Now-p.hitAt+fraction)/6f);
             bool reading=p.act==Intent.Read && !p.Walking && p.Ground.Distance(Town.Seat)<.27f;
             bool studying=!p.Walking && (p.act==Intent.Study || p.act==Intent.Read && !reading);
             bool sleeping=p.act==Intent.Sleep || p.act==Intent.Camp || p.act==Intent.Fallen;
@@ -46,16 +67,16 @@ namespace Lune.Art
                 p.Reached && p.battle<0 && p.Ground.Distance(court.throne)<.24f &&
                 (p.act==Intent.Work || p.act==Intent.Audience || p.act==Intent.Rest ||
                  p.act==Intent.Manual || p.act==Intent.Travel);
+            if(!throne && WorkPose(world,p,dt,fraction))return;
             bool dining=atTable || p.inside>=0 && (p.act==Intent.Cook || p.act==Intent.Eat);
-            bool hammer=p.act==Intent.Forge || p.act==Intent.Rebuild && p.Reached && p.job==Profession.Smith;
             bool usingSword=p.equipped && (p.act==Intent.Train || p.act==Intent.Battle || p.act==Intent.Duel);
-            bool paying=(p.act==Intent.Shop || p.act==Intent.Pay || (p.id==1 && world.Hero.act==Intent.Pay && world.Open));
+            bool paying=p.act==Intent.Shop || p.act==Intent.Pay;
             float conversation=0;
             if((p.act==Intent.Invite || p.act==Intent.Join || p.act==Intent.Social || p.act==Intent.Affection ||
                 p.act==Intent.Audience || p.act==Intent.Rest || p.act==Intent.Manual) && world.InDialogue(p) &&
                 p.dialogue.Speaking(world.PersonAt(p.dialogue.other).dialogue.subject,world.Now,fraction,out float turn))
                 conversation=Window(turn,0,.18f,.52f,.89f);
-            float seconds=(world.Now+fraction-p.begun)/World.Hz;
+            float seconds=(world.Now-p.begun+fraction)/World.Hz;
             float equipped=p.act==Intent.Fit?Clamp(1f-Math.Abs(seconds-1)*.69f):0;
             float restYaw=p.inside>=0 && dining && layout!=null?layout.DiningYaw(p):180;
             TurnTo(p.Walking?p.Facing:atTable?p.Ground.z>court.dining.z?180:0:throne||dining||sleeping?restYaw:p.act==Intent.Forge?188:p.heading,dt);
@@ -80,7 +101,7 @@ namespace Lune.Art
             float breath=Sin(t*2.23f+p.id*1.76f);
             Q face=Rotation(yaw);
             V root=BodyRoot(p)+P(advance);
-            root+=V.Transform(Z(strike*.16f-recoil*.109f),face);
+            root+=V.Transform(Z(-recoil*.109f),face);
             if(reading)root+=Z(.354f*sit);
             if(dining)root+=Y(.555f*(1-size)*sit);
             V InWorld(V d)=>root+V.Transform(d*size,face);
@@ -96,7 +117,7 @@ namespace Lune.Art
                 origin=root;frame=face;
             }
             body.position=InWorld(P(.027f*Sin(step)*walk,hip,0));
-            body.rotation=face*Rotation(4*Sin(step)*walk,stoop+2*walk+interact*11+sit*4-13*regal+breath*.73f+strike*11-recoil*9,2.2f*Sin(step)*walk);
+            body.rotation=face*Rotation(4*Sin(step)*walk,stoop+2*walk+interact*11+sit*4-13*regal+breath*.73f-recoil*9,2.2f*Sin(step)*walk);
             body.scale=size;
             shade.position=root+Y(.002f);shade.scale=size;
             shade.visible=!sleeping && Math.Abs(p.Ground.x-8)>2.65f;
@@ -111,6 +132,7 @@ namespace Lune.Art
             shield.visible=p.inside<0 && p.equipped && !sleeping && !dining && !throne && regal<.2f;
             shield.Place(body,P(-.22f,.118f,.042f),Rotation(2,39+walk*5*Cos(step),-3));
             sword.visible=p.hasSword&&(!p.equipped&&p.act==Intent.Fit||usingSword);
+            float carry=p.battle>=0?.32f+.12f*Cos(step):.5f+.5f*Sin(t*4);
             for(int i=0;i<2;i++)
             {
                 int side=i==0?-1:1;
@@ -145,7 +167,6 @@ namespace Lune.Art
                 float twist=-side*(sit*6+gesture*12+3+present*17);
                 float outwards=side*((armour?12:8)+wave*19+present*9-sit*9);
                 if(p.act==Intent.Fetch){up=24;elbow=-14;outwards=side*5;twist=0;}
-                if(hammer&&side>0){up=-51+39*Sin(t*5);elbow=-45+18*Sin(t*5);twist=-12;}
                 if(p.act==Intent.Pray || studying)
                     {up=-19;elbow=-86;twist=-side*(p.act==Intent.Pray?29:12);outwards=-2*side;}
                 if(dining && side>0){up=-39-17*Cos(t*3);elbow=-84+38*Cos(t*3);twist=-23;}
@@ -156,12 +177,10 @@ namespace Lune.Art
                 }
                 if(help){up=-58+side*9*Sin(t*2.3f);elbow=-45-side*9*Sin(t*2.3f);twist=-side*11;outwards=side*6;}
                 if(p.act==Intent.Shelter && side==1){up=-111;elbow=-54;twist=-16;outwards=17;}
-                if(casting){up=side>0?-74:-61;elbow=-33-27*strike;twist=-side*14;outwards=side*10;}
                 if(p.guarding && side<0){up=-64;elbow=-41;outwards=-8;}
                 if(usingSword && side>0)
                 {
-                    float cut=p.battle>=0?strike:.5f+.5f*Sin(t*4);
-                    up=-77+39*cut;elbow=-46+32*cut;twist=-17+29*cut;outwards=22-17*cut;
+                    up=-77+39*carry;elbow=-46+32*carry;twist=-17+29*carry;outwards=22-17*carry;
                 }
                 sleeves[i].Place(body,P(side*shoulder,.433f,0),Rotation(twist,up,outwards));
                 bracers[i].Place(sleeves[i],Y(-.306f),Rotation(0,elbow));
@@ -169,12 +188,11 @@ namespace Lune.Art
                 if(regal>0)RestOnThrone(i,regal,greeting);
             }
             sword.position=hands[1].World(Y(-.064f));sword.scale=size;
-            float swingAmount=p.battle>=0?strike:.5f+.5f*Sin(t*4);
-            sword.rotation=usingSword?face*Rotation(6,-157+79*swingAmount,22-25*swingAmount):face*Rotation(0,-123-47*draw,12);
-            tool.visible=!help && !sick && p.act!=Intent.Shelter && p.Adult && p.act!=Intent.Fetch && !sleeping && !dining && (hammer || ((wizard||person.job==Profession.Priest||
+            sword.rotation=usingSword?face*Rotation(6,-157+79*carry,22-25*carry):face*Rotation(0,-123-47*draw,12);
+            tool.visible=!help && !sick && p.act!=Intent.Shelter && p.Adult && p.act!=Intent.Fetch && !sleeping && !dining && (((wizard||person.job==Profession.Priest||
                 p.job==Profession.Tamer)&& sit<.4f && !studying && p.act!=Intent.Pray) || p.job==Profession.Merchant&&interact>.17f);
             tool.position=hands[1].World(Y(-.054f));tool.scale=size;
-            tool.rotation=face*Rotation(0,casting?28+17*strike:hammer?48+45*Sin(t*5):-7+4*walk*Cos(step),8);
+            tool.rotation=face*Rotation(0,-7+4*walk*Cos(step),8);
             if(p.act==Intent.Care && p.Adult && world.Here==EventKind.Legend)
             {
                 var child=world.PersonAt(world.Events.anchor);

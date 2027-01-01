@@ -14,7 +14,7 @@ static class MetalPlayer
     [StructLayout(LayoutKind.Sequential)]
     struct Vertex { public V vertex,normal; public uint tint; }
     [StructLayout(LayoutKind.Sequential)]
-    struct Instance { public int model,casts; public V position;public float scale;public Q rotation; }
+    struct Instance { public int model,flags; public V position;public float scale;public Q rotation;public float brightness; }
     delegate void UpdateCallback(double dt,int w,int h);
     delegate void EventCallback(int mode,float x,float y,float delta,int key);
     [DllImport("LuneMac")]static extern int startLune(string shader,int width,int height,string output,int probe,int samples,UpdateCallback frame,EventCallback input);
@@ -146,7 +146,7 @@ static class MetalPlayer
                 ids[g]=id;
             }
             if(count==calls.Length)Array.Resize(ref calls,count*2);
-            calls[count++]=new Instance{model=id,casts=obj.casts?1:0,position=obj.position,scale=obj.scale,rotation=obj.rotation};
+            calls[count++]=new Instance{model=id,flags=obj.surface==Surface.Flare?2:obj.casts?1:0,position=obj.position,scale=obj.scale,rotation=obj.rotation,brightness=obj.brightness};
             triangles+=g.indices.Count/3;
         }
         var cam=game.Camera;

@@ -40,7 +40,7 @@ namespace Lune.Play
                 case 3:return e.fact==Fact.Change || e.fact==Fact.Goal || e.fact==Fact.Work || e.fact==Fact.Skill || e.fact==Fact.Sale;
                 case 4:return e.happening==EventKind.Legend || e.fact==Fact.Departure || e.fact==Fact.Journey || e.fact==Fact.Crossing || e.fact==Fact.Return ||
                     e.fact==Fact.Clash || e.fact==Fact.Quest || e.fact==Fact.Gear;
-                case 5:return e.happening==EventKind.Incursion || e.happening==EventKind.RedMoon || e.fact==Fact.Adoption || e.fact==Fact.Crown || e.fact==Fact.Raid || e.fact==Fact.Duty || e.fact==Fact.Tame || e.fact==Fact.Truce;
+                case 5:return e.happening==EventKind.Incursion || e.happening==EventKind.RedMoon || e.fact==Fact.Adoption || e.fact==Fact.Crown || e.fact==Fact.Coronation || e.fact==Fact.Raid || e.fact==Fact.Duty || e.fact==Fact.Tame || e.fact==Fact.Truce;
                 case 6:return e.fact==Fact.WorldEvent || e.fact==Fact.Outcome || e.fact==Fact.Building || e.fact==Fact.Storm || e.fact==Fact.Raid || e.fact==Fact.Supply;
                 case 7:return e.fact==Fact.Rescue || e.fact==Fact.Loss || e.fact==Fact.Aid || e.fact==Fact.Revive;
                 case 8:return e.happening!=EventKind.None;

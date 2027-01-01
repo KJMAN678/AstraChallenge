@@ -25,11 +25,12 @@ namespace Lune.Play
         public float SkyEffect=>World.Crimson?1:World.Storming?-1:0;
         public V Sun;
         Village town;
-        readonly Sparks flashes=new Sparks();
+        readonly Sparks flashes;
         Spot? look=null;
         bool followHeir;
         public Game(Scenario scene,string preferencesDirectory=null)
         {
+            flashes=new Sparks(VisibleWalker);
             ReadRoofSetting(preferencesDirectory);
             SetWorld(Lune.World.NewStory(scene));
         }
@@ -38,7 +39,7 @@ namespace Lune.Play
             bool enabled=!InTrial && World?.Oracle!=null;
             if(World!=null && World!=world && World!=suspended?.world)World.UseOracle(null);
             if(town==null || town.Region!=world.Region)town=new Village(world.Region);
-            World=world;generation++;
+            World=world;generation++;flashes.Reset();
             if(enabled)EnableLocal(true);
             Drawables.Clear();Drawables.AddRange(town.pieces);Drawables.AddRange(flashes.pieces);
             town.layout.Arrange(World);
@@ -70,7 +71,7 @@ namespace Lune.Play
             }
             if(World.Data.scene==Scenario.Chapel && World.Now==0)
             {
-                Camera.height=5.6f;Focus(World.Hero.id,true);
+                Camera.height=5.6f;Camera.focus=FollowPoint(World.Hero);
             }
             if(World.Data.scene==Scenario.Succession && World.Now==0)
             {

@@ -203,6 +203,14 @@ namespace Lune.Play
                 SetWorld(state.restored);autoTimer=0;
                 Select(Get(state.selected)?.id??-1);
                 follow=Get(state.following)?.id??-1;
+                // Old saves had two modes. Keep an order already in progress,
+                // but return to daily life after it ends just like a new order.
+                if(World.Data.controlled>=0)
+                {
+                    World.Data.guided=true;
+                    if(follow!=World.Data.controlled && Get(follow)?.CanFight==true)follow=-1;
+                }
+                else if(Get(follow)?.CanFight==true)World.Possess(follow,true);
                 if(state.watchingPursuit && World.Party(Get(follow)) is Company chase && chase.Pursuing && chase.leader==follow)
                     watchChase=chase;
                 Camera.focus=P(state.x,state.y,state.z);Camera.height=state.zoom;

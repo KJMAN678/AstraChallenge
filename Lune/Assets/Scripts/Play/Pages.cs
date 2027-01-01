@@ -162,20 +162,20 @@ namespace Lune.Play
                 y+=h;
             }
             Row("画面端に少し留まる","日時、速度、住人、年表を開く");
-            Row("右クリック / Control＋左","追跡、夢、憑依、人生記録、お気に入り");
+            Row("右クリック / Control＋左","憑依、夢、人物詳細、人生記録、お気に入り");
             Row("左ドラッグ / ホイール","カメラを動かす / 拡大・縮小。最も引くと全景");
-            Row("左クリック","選んだ人物のつぶやきに耳を傾ける");
-            Row("憑依中の左クリック","地面で移動、人に話しかける、店主から剣を買う");
+            Row("左クリック","憑依していないときは、人物を選んで気持ちを見る");
+            Row("憑依中の左クリック","地面は移動、人・建物・道具は指示を選択。本人は行動一覧");
             Row("Esc","メニューを閉じる / 憑依を解除する");
             Row("Space / 1・2・5・X","一時停止・再開 / 1・2・5・10倍速");
-            Row("C / F / P","広場に戻る / 人物を追う / 住人を探す");
+            Row("C / F / P","広場 / 憑依・本人に戻る / 住人を探す");
             Row("O（英字） / 屋根","町・王城・魔王城の屋根と手前の壁を一括で切り替える");
             Row("M / I / G / A / L","地図 / 人物詳細 / 家計 / 憑依中の行動 / ローカルAI");
             if(World.Towns.Count>1)Row("B","広域図で町の移動・交易の記録を確認");
             if(World.IsRealm)
             {
                 Row("R / K / T","王家 / 魔王軍 / テイマー　各陣営で自動攻撃を切替");
-                Row("国王・魔王に憑依中","屋根を隠し、M で軍議卓へ移動。卓をクリックして指示");
+                Row("国王・魔王に憑依中","軍議卓をクリック、または M で自軍の軍議卓を選ぶ");
             }
             if(Music.Enabled)Row("V / U","音楽・試聴 / 消音・解除");
             Row("E","異変を試す / 試遊を終えて元の世界に戻る");
@@ -212,7 +212,7 @@ namespace Lune.Play
                 Text(p.name,x+36,y,157,43,16,Paper,0,1);Text(World.Title(p) is string rank && rank!=""?rank:p.JobName,x+192,y,119,43,14,Pale);
                 Text(p.Alive?p.age+"歳":"故人",x+298,y,70,43,14,Pale);
                 Text(!p.Alive?RescuePlace(p):p.army?"魔王軍":World.LocalArea(p.pos),x+376,y,159,43,13,p.army?Gold:Pale);
-                if(CanSee(p))Tag("追いかける",x+w-105,y+3,100,37,Button.Find,p.id);
+                if(CanSee(p))Tag("憑依",x+w-105,y+3,100,37,Button.Find,p.id);
                 else if(World.RescuePending(p))Tag("救助状況",x+w-105,y+3,100,37,Button.Chapel,p.id,true);
             }
             Navigation(residents.Count,rows);
@@ -232,11 +232,11 @@ namespace Lune.Play
                 else
                 {
                     Text("夢　"+Terms.Goals[(int)p.dream],x+3,y,w-324,28,15,Gold,0,1);
-                    Text("装備　"+Weapon(p)+(p.hasArmour?"・胸当て":""),x+3,y+30,w-324,24,14,Pale);
+                    Text("装備　"+EquipmentLabel(p),x+3,y+30,w-324,24,14,Pale);
                 }
                 Tag("家系図",x+w-313,y+6,85,39,Button.Family,p.id);
                 Tag("人物詳細",x+w-218,y+6,96,39,Button.Details,p.id);
-                if(CanSee(p))Tag("追いかける",x+w-110,y+6,110,39,Button.Find,p.id,true);
+                if(CanSee(p))Tag("憑依",x+w-110,y+6,110,39,Button.Find,p.id,true);
                 else if(World.RescuePending(p))Tag("救助状況",x+w-110,y+6,110,39,Button.Chapel,p.id,true);
             }
             else
@@ -283,6 +283,7 @@ namespace Lune.Play
         {
             W=Math.Max(1,width);H=Math.Max(1,height);
             hits.Clear();StoreIfNeeded(dt);
+            if(Get(follow) is Person past && !past.Alive && !World.RescuePending(past))follow=-1;
             Person tracked=Get(follow);
             if(tracked!=null)
             {
@@ -311,6 +312,7 @@ namespace Lune.Play
                 Music.Update(ViewMusic(),dt);
                 if(page==Page.Music)songTime+=dt;
             }
+            DrawPin(dt);
             OmenSymbols();
             ConversationBubbles();
             if(page==Page.None){Speech();DrawOrders();TableHint();}
@@ -321,6 +323,7 @@ namespace Lune.Play
             {
                 case Page.Trials:TrialPicker();break;
                 case Page.Ring:Ring();break;
+                case Page.Target:TargetMenu();break;
                 case Page.Guide:Guide();break;
                 case Page.Preferences:SaveMenu();break;
                 case Page.Music:MusicPage();break;

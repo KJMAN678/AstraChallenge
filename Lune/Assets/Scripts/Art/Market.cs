@@ -192,8 +192,7 @@ namespace Lune.Art
     }
     public static class Forge
     {
-        // Grip at the origin, point down. The same sword is used on the stall and in the hand.
-        public static void Sword(Geo g)
+        internal static void SwordGrip(Geo g)
         {
             const int gold=0xeab44f;
             g.Pole(Y(-.156f),Y(.168f),.022f,.029f,0x473026,9);
@@ -202,9 +201,24 @@ namespace Lune.Art
             g.Box(Y(-.093f),.285f,.039f,.056f,gold);
             g.Box(Y(-.087f),.081f,.081f,.069f,0xd28b33,0,0,45);
             g.Box(Y(-.087f),.044f,.044f,.075f,0x24798c,0,0,45);
-            g.Lathe(default,0xd3dfe6,6,new Band(-.973f,0),new Band(-.833f,.039f,.018f),
+        }
+        // The stowed grip has the same shape and pivot as the sword in the hand.
+        public static void Sword(Geo g,int tier=0)
+        {
+            const int gold=0xeab44f;
+            SwordGrip(g);
+            g.Lathe(default,tier==2?0x9fdcf7:tier==1?0xe7eef4:0xd3dfe6,6,new Band(-.973f,0),new Band(-.833f,.039f,.018f),
                 new Band(-.213f,.055f,.018f),new Band(-.103f,.05f,.021f));
-            g.Box(Y(-.47f),.015f,.703f,.036f,0x7e979e);
+            g.Box(Y(-.47f),.015f,.703f,.036f,tier==2?0x3979a5:0x7e979e);
+            if(tier>0)
+            {
+                for(int side=-1;side<=1;side+=2)
+                {
+                    g.Beam(P(.071f*side,-.09f,0),P(.172f*side,-.161f,0),.026f,.036f,gold);
+                    g.Box(P(0,-.128f,.041f*side),.08f,.08f,.025f,tier==2?0x61eeff:0xc65436,0,0,45);
+                }
+                if(tier==2)for(int n=0;n<4;n++)g.Box(Y(-.24f-n*.085f),.036f,.036f,.044f,0xfef5c7,0,0,45);
+            }
         }
     }
 }

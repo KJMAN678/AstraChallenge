@@ -8,9 +8,9 @@ namespace Lune.Play
 {
     public sealed partial class Game
     {
-        enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions, Music, Royal, Strategy, Trials }
-        enum Button { None, Close, Follow, WatchChase, Star, Control, Give, Choose, Inspect, Records, Centre, Speed, Residents,
-                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion, Sound, Volume, Mute, Listen, StopListening, Royal, SelectUnit, MarkSite, Supply, Directives, Command, MoreUnits, MoreRoyals, AutoAttack, Trials, TryEvent, EventCentre, LeaveTrial, Roofs }
+        enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions, Music, Royal, Strategy, Trials, Stockroom, Workshop, Target }
+        enum Button { None, Close, WatchChase, Star, Control, Give, Choose, Inspect, Records, Centre, Speed, Residents,
+                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion, Sound, Volume, Mute, Listen, StopListening, Royal, SelectUnit, MarkSite, Supply, Directives, Command, MoreUnits, MoreRoyals, AutoAttack, Trials, TryEvent, EventCentre, LeaveTrial, Roofs, Stockroom, StockGood, StockCount, StockOrder, StockClass, Workshop, Design, MarketClass, Target, MapGround }
         struct Hotspot
         {
             public float x,y,w,h;
@@ -49,7 +49,7 @@ namespace Lune.Play
         void ClearInput()
         {
             LeaveMusic();
-            selected=follow=-1;look=null;watchChase=null;
+            selected=follow=-1;look=null;watchChase=null;pinTime=0;marketSite=-1;actions.Clear();
             hits.Clear();down=dragging=panel=false;
             atEdge=leavePanel=bubbleTime=notifyTime=snackTime=0;
             ResetRecords();notice=null;specialNews=null;page=Page.None;offset=0;
@@ -147,7 +147,14 @@ namespace Lune.Play
         static bool CanSee(Person p)=>p.Alive;
         public void Focus(int id,bool instant=false)
         {
-            if(Get(id)==null)return;
+            var subject=Get(id);
+            if(subject==null)return;
+            if(subject.CanFight)World.Possess(id,true);
+            else if(World.Data.controlled>=0 && World.Data.controlled!=id)
+            {
+                // Inspect a fallen participant without directing clicks to a different body.
+                Select(id);follow=-1;Close();MoveCamera(Aim(subject));return;
+            }
             watchChase=null;
             if(Camera.height>Lens.LocalHeight)Camera.height=8.35f;
             Select(id);follow=id;
@@ -175,10 +182,17 @@ namespace Lune.Play
             follow=-1;Select(-1);Close();
             Camera.focus=P(.15f,.71f,.1f);Camera.height=8.35f;
         }
+        void LeaveBody()
+        {
+            World.Release();
+            follow=-1;watchChase=null;
+            Close();Message("憑依を解除しました");
+        }
         void Back()
         {
+            if(page==Page.Target && mapBehind){Show(Page.Map);return;}
             if(MenuVisible){Close();return;}
-            if(World.Data.controlled>=0){World.Release();Message("本人の判断に任せました");return;}
+            if(World.Data.controlled>=0){LeaveBody();return;}
             if(panel){panel=false;atEdge=0;return;}
             follow=-1;Select(-1);
         }
@@ -195,18 +209,18 @@ namespace Lune.Play
                 case 'j':ShowRecords();break;
                 case 'c':Centre();break;
                 case 'o':case 'O':ToggleRoofs();break;
-                case 'f':Focus(selected<0?0:selected);break;
+                case 'f':Focus(World.Data.controlled>=0?World.Data.controlled:selected<0?0:selected,true);break;
                 case 'p':Show(Page.Residents);break;
                 case 'n':Show(InTrial?Page.Trials:Page.Scenes);break;
                 case 'e':if(page==Page.Trials)Close();else Show(Page.Trials);break;
                 case 'm':Show(Page.Map);break;
-                case 'g':if(selected<0)Select(0);Show(Page.Purse);break;
+                case 'g':if(selected<0)Select(World.Data.controlled>=0?World.Data.controlled:0);Show(Page.Purse);break;
                 case 'b':if(World.Towns.Count>1)Show(Page.Provinces);break;
                 case 'l':Show(Page.Dreams);break;
                 case 'r':if(World.IsRealm)Show(Page.Royal);break;
                 case 'k':if(World.IsRealm)Show(Page.Army);break;
                 case 't':if(World.IsRealm)OpenKeeper(selected);break;
-                case 'i':if(selected<0)Select(0);Show(Page.Details);break;
+                case 'i':if(selected<0)Select(World.Data.controlled>=0?World.Data.controlled:0);Show(Page.Details);break;
                 case 'a':if(World.Data.controlled>=0){Select(World.Data.controlled);Show(Page.Actions);}break;
                 case 's':if(InTrial)Message("試遊中は元の世界の記録を保護しています");else if(Saves!=null)Show(Page.Preferences);break;
                 case 'v':
@@ -279,11 +293,10 @@ namespace Lune.Play
             if(kind==3)
             {
                 down=dragging=false;
-                if(MenuVisible){Close();return;}
+                if(MenuVisible){Back();return;}
                 int id=Pick(x,y);
                 if(World.RescuePending(Get(id))){Select(id);Show(Page.Chapel);}
                 else if(id>=0)OpenRing(id,x,y);
-                else if(World.Data.controlled>=0)OpenRing(World.Data.controlled,x,y);
                 return;
             }
             if(kind==1)
@@ -294,7 +307,7 @@ namespace Lune.Play
                     var hit=hits[i];
                     if(hit.Contains(x,y)){Click(hit.button,hit.arg);return;}
                 }
-                if(MenuVisible){Close();return;}
+                if(MenuVisible){Back();return;}
                 downX=x;downY=y;dragOrigin=Camera.focus;down=true;
             }
             if(kind==2 && down)
@@ -306,10 +319,7 @@ namespace Lune.Play
                 if(World.RescuePending(Get(who))){Select(who);Show(Page.Chapel);return;}
                 if(World.Data.controlled>=0)
                 {
-                    if(who==World.Data.controlled){Select(who);Show(Page.Actions);}
-                    else if(Get(World.Data.controlled)?.battle>=0)Message("画面下のボタンから戦い方を選べます");
-                    else if(!World.Direct(Ground(x,y),who))Message("そこには行けません");
-                    else Select(World.Data.controlled);
+                    SelectAt(x,y,who);
                     return;
                 }
                 if(who!=follow)follow=-1;
@@ -323,6 +333,8 @@ namespace Lune.Play
             switch(button)
             {
                 case Button.Close:Close();break;
+                case Button.Target:DoTarget(value);break;
+                case Button.MapGround:MapClick();break;
                 case Button.Royal:Show(Page.Royal);break;
                 case Button.WatchChase:
                     if(World.Party(Get(value)) is Company chase && chase.Pursuing)
@@ -349,23 +361,19 @@ namespace Lune.Play
                 case Button.ToggleAI:EnableLocal(!LocalEnabled);break;
                 case Button.Reflect:if(!ReflectNow(value)){Close();Message("今は選べる夢がありません");}break;
                 case Button.Back:Back();break;
-                case Button.Follow:
-                    if(follow==selected){follow=-1;Close();}
-                    else Focus(selected);
-                    break;
                 case Button.Star:
                     if(p==null)break;
                     p.favorite=!p.favorite;
                     Message(p.name+(p.favorite?"をお気に入りに追加しました":"をお気に入りから外しました"));Close();
                     break;
                 case Button.Control:
-                    if(World.Data.controlled==selected){World.Release();Close();Message("本人の判断に任せました");}
-                    else if(World.Possess(selected))
+                    if(World.Possessing(p))LeaveBody();
+                    else if(World.Possess(selected,true))
                     {
                         Focus(selected);
                         if(p.battle<0 && World.MayCommand(p))Message(RoofsVisible?
                             "O キーで屋根を隠し、軍議卓をクリックしてください":"城の軍議卓をクリックして指示を出せます");
-                        else if(p.battle<0 && VisibleInside(p))Message("左クリックで行き先を指定   /   Esc で憑依を解除");
+                        else if(p.battle<0 && VisibleInside(p))Message(p.name+" に憑依中　左クリックで指示　A 行動　Esc 解除");
                     }
                     else {Close();Message("今は憑依できません");}
                     break;

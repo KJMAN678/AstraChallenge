@@ -108,6 +108,7 @@ namespace Lune.Art
             }
         }
         Piece forgeEmbers;
+        internal static V HotBar=>P(Town.At(Place.Forge))+P(-.38f,.924f,-.61f);
         void Workshop(Geo g)
         {
             V forge=P(Town.At(Place.Forge));
@@ -138,7 +139,7 @@ namespace Lune.Art
             g.Box(anvil+Y(.701f),.334f,.246f,.23f,0x383c46);
             g.Box(anvil+Y(.827f),.679f,.147f,.319f,Metal);
             g.Pole(anvil+P(.32f,.818f,0),anvil+P(.65f,.842f,0),.116f,.023f,Metal);
-            g.Box(anvil+P(-.19f,.924f,0),.521f,.044f,.089f,0xeb6730,-21);
+            g.Box(HotBar,.521f,.044f,.089f,0xeb6730,-21);
             Barrel(g,forge+P(-1.37f,0,-.096f),.82f);
         }
         void Yard(Geo g)

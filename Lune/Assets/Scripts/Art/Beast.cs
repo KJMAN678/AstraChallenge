@@ -107,22 +107,33 @@ namespace Lune.Art
         public override void Pose(World world,float dt,float fraction=0)
         {
             float sec=(world.Now+fraction)/World.Hz;
-            float delta=(p.Facing-yaw)%360;
+            var keeper=world.PersonAt(p.raisedBy);
+            bool called=keeper!=null && keeper.Alive && !deer && !p.deployed && !p.Walking && p.battle<0 &&
+                (p.act==Intent.Follow || p.act==Intent.Rest || p.act==Intent.Play) &&
+                keeper.job==Profession.Tamer && keeper.act==Intent.Work && !keeper.Walking &&
+                keeper.Ground.Distance(p.Ground)<3.5f;
+            var direction=called?keeper.Ground-p.Ground:default;
+            float facing=called?(float)Math.Atan2(direction.x,direction.z)/Deg:p.Facing;
+            float delta=(facing-yaw)%360;
             if(delta>180)delta-=360;if(delta<-180)delta+=360;
             yaw+=delta*(1-(float)Math.Exp(-dt*17));
             walk+=((p.Walking?1:0)-walk)*(1-(float)Math.Exp(-dt*13));
             float cycle=(p.WalkDistance+p.Velocity.Length*fraction/World.Hz)/(.87f*scale);
             float phase=cycle*Tau;
-            float hit=CombatMotion.Pulse(p,world.Now+fraction);
-            float down=p.act==Intent.Fallen||p.act==Intent.Camp?.346f:0;
-            float h=.623f-.026f*Cos(phase*2)*walk+.011f*Sin(sec*2.4f)-down;
+            var attack=new CombatMotion(p,world.Now,fraction);
+            float hit=attack.drive,load=attack.coil,leap=attack.air,kick=attack.recoil;
+            float fall=CombatMotion.Dropping(p,world.Now)?CombatMotion.Rise((world.Now-p.fallenAt+fraction)/World.Hz,.07f,.39f):
+                p.act==Intent.Fallen?1:0;
+            float down=p.act==Intent.Camp?.346f:fall*.346f;
+            float h=.623f-.026f*Cos(phase*2)*walk+.011f*Sin(sec*2.4f)-down+.284f*leap-.164f*load-.083f*hit;
             V root=BodyRoot(p)+P(p.Velocity)*(fraction/World.Hz);
             Q rot=Rotation(yaw);
-            trunk.position=root+V.Transform(P(0,h,.279f*hit)*scale,rot);trunk.scale=scale;
-            trunk.rotation=rot*Rotation(0,-8*hit+2.4f*Sin(phase*2)*walk,2*Sin(phase)*walk);
-            tail.Place(trunk,P(0,.139f,-.571f),Rotation(18*Sin(2.68f*sec+p.id),-14+12*walk));
+            float lunge=.359f*hit-.145f*load-.117f*kick-.166f*fall;
+            trunk.position=root+V.Transform(P(0,h,lunge)*scale,rot);trunk.scale=scale;
+            trunk.rotation=rot*Rotation(0,10*hit-16*leap+8*load-16*kick+2.4f*Sin(phase*2)*walk,2*Sin(phase)*walk+6*kick+24*fall);
+            tail.Place(trunk,P(0,.139f,-.571f),Rotation(called?44*Sin(10*sec):18*Sin(2.68f*sec+p.id),-14+12*walk-18*load+15*leap+(called?25:0)));
             bool eat=p.act==Intent.Eat;
-            head.Place(trunk,P(0,(deer?.658f:.395f)-(eat?.324f:0),.599f),Rotation(4*Sin(sec*1.31f),eat?46:5+9*hit));
+            head.Place(trunk,P(0,(deer?.658f:.395f)-(eat?.324f:.3f*fall),.599f),Rotation(4*Sin(sec*1.31f),eat?46:called?-12+6*Sin(sec*8):5-15*hit-12*load+11*kick+13*fall));
             collar.visible=p.raisedBy>=0 ||p.army;collar.Place(trunk,default);
             shade.position=root+Y(.008f);shade.rotation=rot;shade.scale=scale;
             for(int i=0;i<4;i++)
@@ -132,7 +143,10 @@ namespace Lune.Art
                 float c=cycle+(i==1||i==2?.5f:0);c-=(float)Math.Floor(c);
                 float swing=c>.5f?2*c-1:0;
                 float z=(c>.5f?.435f*(swing*swing*(3-2*swing)-.5f):(.25f-c)*.87f)*walk;
-                float y=h-.078f-Sin(swing*Tau*.5f)*.091f*walk;
+                z+=leap*(front?.359f:-.31f)+(front?.04f:-.27f)*hit+.118f*load;
+                float pitch=front?-.354f:.358f;
+                float y=h-.078f-Sin(swing*Tau*.5f)*.091f*walk-.398f*leap+
+                    pitch*Sin((10*hit-16*leap+8*load-16*kick)*Deg);
                 float angle=(float)Math.Atan2(z,y)/Deg;
                 float bend=(float)Math.Acos(Math.Min(.998f,Math.Sqrt(z*z+y*y)/.62f))/Deg*(front?-1:1);
                 var top=thigh[i];
@@ -140,15 +154,6 @@ namespace Lune.Art
                 top.rotation=rot*Rotation(0,-angle-bend);
                 shin[i].Place(top,Y(-.31f),Rotation(0,2*bend));paw[i].Place(shin[i],Y(-.31f));paw[i].rotation=rot;
             }
-        }
-    }
-    public static class CombatMotion
-    {
-        public static float Pulse(Person p,float tick)
-        {
-            if(p.battle<0||p.resolveAt<=p.windup||p.act==Intent.Fallen)return 0;
-            float time=(float)(tick-p.resolveAt);
-            return Math.Max(0,1-Math.Abs(time+1.3f)/6.7f);
         }
     }
 }

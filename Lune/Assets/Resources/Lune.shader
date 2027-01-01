@@ -3,6 +3,7 @@ Shader "Lune/Painted Stone"
     Properties
     {
         _Surface("Surface", Float) = 0
+        _Brightness("Light", Float) = 1
         _Write("Depth write", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _Src("Source",Float)=1
         [Enum(UnityEngine.Rendering.BlendMode)] _Dst("Destination",Float)=0
@@ -13,7 +14,7 @@ Shader "Lune/Painted Stone"
         Cull Off
         CGINCLUDE
         #include "UnityCG.cginc"
-        float _Surface, _WorldSeconds, _EyeDistance;
+        float _Surface, _WorldSeconds, _EyeDistance, _Brightness;
         float4 _DayTone, _Market, _Climate, _Tracked, _Lights[8];
         float3 Wiggle(float3 p)
         {
@@ -71,6 +72,7 @@ Shader "Lune/Painted Stone"
                 float3 eye=normalize(UNITY_MATRIX_V[2].xyz);
                 float3 base=i.baseColor.rgb;
                 if(_Surface==5)return float4(.075,.035,.028,base.r*.65);
+                if(_Surface==16)return float4(base*_Brightness,0);
                 float material=_Surface;
                 float season=_Climate.x;
                 if(material==11)return float4(base*(.62+.38*day),_Climate.y==3?.91:.42);

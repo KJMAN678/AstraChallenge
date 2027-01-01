@@ -30,7 +30,7 @@ namespace Lune
             foreach(var p in active)if(ReadyPriest(p))return p;
             return null;
         }
-        public bool MaySupport(Person patient,Person donor)=>donor!=null && donor.manual &&
+        public bool MaySupport(Person patient,Person donor)=>donor!=null &&
             PersonAt(Data.controlled)==donor && donor.Adult && !donor.IsCreature && donor.CanFight &&
             donor.battle<0 && donor.party<0 && RecoveryOf(patient)==RevivalStage.Church &&
             PersonAt(patient.id)==patient && donor.family!=patient.family && MissingFee(patient)>0;
@@ -58,7 +58,7 @@ namespace Lune
                 if(other!=null)other.carrier=-1;
                 p.rescuing=-1;
             }
-            if(p.manual){Data.controlled=-1;p.manual=false;}
+            if(p.id==Data.controlled){Data.controlled=-1;Data.guided=false;p.manual=false;}
             SetAct(p,Intent.Dead,0);
             string why=cause switch{Cause.Quake=>"地震",Cause.Storm=>"嵐",Cause.Plague=>"灰の熱",_=>"戦い"};
             Note(Fact.Loss,p,cause==Cause.Age?$"{p.name}は{p.age}歳で天寿を全うした。":$"{p.name}が{why}で命を落とした。");
@@ -203,7 +203,7 @@ namespace Lune
             if(p.rescuing>=0){Carry(p);handled=true;return;}
             if(!p.manual && (p.Sick || p.nursing!=0)){handled=true;return;}
             if(p.manual)return;
-            if(IsRealm && (p.act==Intent.Council && p.next>Now || WatchingEgg(p) || StandWatch(p) || Gathering(p))){handled=true;return;}
+            if(IsRealm && ((p.act==Intent.Council || p.act==Intent.Coronation) && p.next>Now || WatchingEgg(p) || StandWatch(p) || Gathering(p))){handled=true;return;}
             if((p.repairing>=0 && p.act==Intent.Rebuild) || (p.defending>=0 && p.act==Intent.Guard))
             {handled=true;return;}
             SpecialDuty(p,ref handled);

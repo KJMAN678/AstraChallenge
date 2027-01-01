@@ -66,7 +66,7 @@ namespace Lune
         void NoLongerBusy(Person p)
         {
             p.onDuty=false;p.inside=-1;p.companion=-1;
-            p.targetPlace=-1;p.plan=Intent.Rest;
+            p.targetPlace=-1;p.plan=Intent.Rest;p.visit=-1;p.namedShop=false;
         }
         void TravelTo(Person p,Intent plan,Spot location,string words=null,int site=-1)
         {
@@ -131,6 +131,14 @@ namespace Lune
             if(!Trading(s))
             {
                 Data.closedVisits++;
+                // A clicked counter is a specific order, never spend at a substitute shop.
+                if(p.namedShop)
+                {
+                    if(s!=null && !s.closed && p.act!=Intent.Wait && !Destroyed(s.building))
+                    {p.waits++;SetAct(p,Intent.Wait,9,"店主が戻るまで待とう。");return;}
+                    p.backLater++;p.nextSupply=Now+Hz*38;
+                    SetAct(p,Intent.Rest,2,"この店にはまた来よう。");return;
+                }
                 var alt=FindShop(p,p.shopping,p.targetPlace,true);
                 var pick=ClosedChoice(p,alt!=null,Math.Max(p.hunger,p.tired)<.8f);
                 if(pick==WhenClosed.TryAnother)
@@ -153,7 +161,7 @@ namespace Lune
                 p.nextSupply=Now+Hz*72;
                 SetAct(p,Intent.Rest,3,"あいにく、買えなかった。");return;
             }
-            if(p.shopping==TradeGood.Sword)
+            if(Equipment.IsBlade(p.shopping))
                 SetAct(p,Intent.Fit,1.9f,"手になじむかな。");
             else if(p.shopping==TradeGood.Groceries && !p.manual)
                 TravelTo(p,Intent.Cook,p.home,"買い物も済んだし、帰ろう。",funds.house);
@@ -199,7 +207,11 @@ namespace Lune
         {
             NoLongerBusy(p);p.lastDecision=Now;
             if(!p.Alive)return;
-            if(p.manual){SetAct(p,Intent.Manual,0);return;}
+            if(p.manual)
+            {
+                if(Data.guided)FinishDirection(p);else SetAct(p,Intent.Manual,0);
+                return;
+            }
             bool handled=false;
             FamilyChoice(p,ref handled);if(handled)return;
             var choice=Decide(p);
@@ -316,7 +328,16 @@ namespace Lune
         }
         void End(Person p)
         {
-            if(p.onDuty && IsWork(p.act))PayForWork(p);
+            if(p.onDuty && IsWork(p.act))
+            {
+                PayForWork(p);
+                if(p.manual && p.act==Intent.Forge && p.smithy!=null && p.smithy.project!=0 &&
+                    CanDevelop(p) && p.Finished(p.smithy.project)<99 && p.Level>=Equipment.Level(p.smithy.project) &&
+                    Wallet(p).gold>=Equipment.Material(p.smithy.project))
+                {
+                    SetAct(p,Intent.Forge,Random(25,51));p.onDuty=true;return;
+                }
+            }
             switch(p.act)
             {
                 case Intent.Eat:case Intent.Cook:
@@ -334,7 +355,7 @@ namespace Lune
                     Wallet(p).Credit(18);p.nextTrip=Now+Hz*420;EarnXP(p,12);
                     TravelTo(p,Intent.Rest,Town.At(Place.Guild),"街道のことを報告しよう。");return;
                 case Intent.Fit:
-                    if(p.hasSword){p.equipped=true;Note(Fact.Gear,p,$"{p.name}は鉄の剣を装備した。");}
+                    if(p.hasSword){p.equipped=true;Note(Fact.Gear,p,$"{p.name}は{p.BladeName}を装備した。");}
                     break;
                 case Intent.Change:
                     p.training=false;p.nextTraining=Now+Hz*98;
@@ -357,7 +378,11 @@ namespace Lune
             void UpdateDaily(Stock s)
             {
                 Unload(s);
-                for(int i=0;i<5;i++)if(s.Carries((TradeGood)i))s.Reprice((TradeGood)i);
+                for(int i=0;i<Settings.Goods.Length;i++)
+                {
+                    var g=(TradeGood)i;
+                    if(s.Carries(g) && (!Equipment.Special(g) || s.Count(g)>0 || s.sold[i]>0))s.Reprice(g);
+                }
                 OrderGoods(s);
             }
             UpdateDaily(Data.shop);foreach(var shop in Data.stalls)UpdateDaily(shop);

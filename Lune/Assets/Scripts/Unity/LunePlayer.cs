@@ -212,6 +212,13 @@ namespace Lune.Player
                 m.SetInt("_Dst",(int)BlendMode.OneMinusSrcAlpha);
                 m.renderQueue=3000;
             }
+            if(kind==Surface.Flare)
+            {
+                m.SetInt("_Write",0);
+                m.SetInt("_Src",(int)BlendMode.One);
+                m.SetInt("_Dst",(int)BlendMode.One);
+                m.renderQueue=3001;
+            }
             paints.Add(kind,m);return m;
         }
         void AddPart(Piece part)
@@ -233,6 +240,7 @@ namespace Lune.Player
             render.reflectionProbeUsage=ReflectionProbeUsage.Off;
             parts.Add(go.transform);
         }
+        MaterialPropertyBlock flareLight;
         void Visuals()
         {
             Lens lens=game.Camera;
@@ -266,6 +274,12 @@ namespace Lune.Player
                 Piece p=game.Drawables[i];
                 if(p.visible!=t.gameObject.activeSelf)t.gameObject.SetActive(p.visible);
                 if(!p.visible)continue;
+                if(p.surface==Surface.Flare)
+                {
+                    if(flareLight==null)flareLight=new MaterialPropertyBlock();
+                    flareLight.SetFloat("_Brightness",p.brightness);
+                    t.GetComponent<MeshRenderer>().SetPropertyBlock(flareLight);
+                }
                 t.SetPositionAndRotation(Map(p.position),Map(p.rotation));
                 if(!Mathf.Approximately(t.localScale.x,p.scale))t.localScale=Vector3.one*p.scale;
             }

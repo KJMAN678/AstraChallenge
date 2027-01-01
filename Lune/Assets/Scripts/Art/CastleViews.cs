@@ -10,7 +10,8 @@ namespace Lune.Art
         sealed class CourtView
         {
             public CastlePlan plan;
-            public Piece shell,ground,rooms,garden,table,light,courtyard;
+            public Piece shell,ground,rooms,garden,table,light,courtyard,target;
+            public readonly Piece[] chips=new Piece[6];
             public readonly List<Piece> embers=new List<Piece>();
         }
         Piece obsidianGate;
@@ -55,6 +56,7 @@ namespace Lune.Art
                 v.ground.visible=v.courtyard.visible=built;
                 v.garden.visible=v.rooms.visible=v.table.visible=open;
                 v.light.visible=built;
+                MoveTarget(v,w,fraction,a.dark?built:open);
                 float t=(w.Now+fraction)/World.Hz;
                 for(int j=0;j<v.embers.Count;j++)
                 {

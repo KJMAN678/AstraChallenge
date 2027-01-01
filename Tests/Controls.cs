@@ -43,8 +43,8 @@ static partial class Program
             Check(!g.PanelVisible,"hide panel");
         }
         var a=g.World.Hero;
-        Ring(a);Tap("追跡");Step(1.2);
-        Check(g.Following==0 && !g.MenuVisible,"follow from ring");
+        Ring(a);Check(g.Hud.All(x=>x.text!="追跡"),"one control");Tap("憑依");Step(1.2);
+        Check(g.Following==0 && !g.MenuVisible && g.World.Possessing(a) && !a.manual,"possession follows without interrupting");
         var follow=g.Position(a);
         Check(Math.Abs(follow.X-width/2)<2,"target centred");
         Key(' ');long start=g.World.Now;
@@ -52,7 +52,9 @@ static partial class Program
         Mouse(4,310,250,3);Step(.8);
         Check(g.Camera.height<zoom && g.World.Now==start,"zoom when stopped");
         Mouse(1,450,250);Mouse(0,600,300);Mouse(2,600,300);Step(.3);
-        Check(g.Following<0 && g.World.Now==start,"drag breaks follow");
+        Check(g.Following<0 && g.World.Now==start && g.World.Possessing(a),"drag detaches camera only");
+        Key('f');Check(g.Following==a.id,"return camera to controlled person");
+        Key(27);Check(g.Following==-1 && !g.World.Possessing(a),"one key releases both");
         Key('c');Key('j');Step(1);
         Check(g.Hud.Any(c=>c.text=="世界年表") && start==g.World.Now,"records while paused");Key(27);
 
@@ -73,12 +75,15 @@ static partial class Program
         var where=g.Camera.focus;Step(6.1);
         Check(!g.Hud.Any(c=>c.text=="町のしらせ") && where==g.Camera.focus,"six real seconds no auto-jump");
         Ring(a);Tap("夢を託す");Tap("遠くへ冒険に出る");
-        Tap("町のしらせ");Check(g.Following==0 && !a.manual,"notification follows without possession");
+        Tap("町のしらせ");Check(g.Following==0 && !a.manual && g.World.Possessing(a),"notification links while life continues");
+        Ring(a);Tap("憑依解除");Check(g.World.Data.controlled<0 && g.Following<0,"release from ring");
         Ring(a);Tap("憑依");
-        Check(a.manual && g.World.Data.controlled==a.id,"manual mode");
-        Ring(a);Key(27);Check(a.manual && !g.MenuVisible,"Esc closes menu first");
+        Check(g.World.Data.controlled==a.id && g.Following==a.id,"unified mode");
+        Ring(a);Key(27);Check(g.World.Possessing(a) && !g.MenuVisible,"Esc closes menu first");
         Key('c');var vendor=g.Position(g.World.Seller);
-        Click(vendor.X,vendor.Y);Key(' ');Step(8);
+        Click(vendor.X,vendor.Y);
+        Check(g.Hud.Any(item=>item.text=="話しかける") && !a.hasSword,"clicking a vendor alone spends no money");
+        Tap("鉄の剣を買う　"+g.World.Data.shop.price+"G");Key(' ');Step(8);
         Check(a.hasSword && a.equipped && g.World.Wallet(a).gold==20,"interact with seller while possessed");
         Key(27);Check(!a.manual && g.World.Data.controlled==-1 && a.equipped,"release retains gear");
         Step(40);
@@ -108,7 +113,9 @@ static partial class Program
         Tap("相棒の世話");Tap("部隊に配属");Check(g.World.PersonAt(25).deployed,"post companion");
         Tap("同行に戻す");Check(!g.World.PersonAt(25).deployed,"recall companion");
         Tap("卵を温める");Check(g.World.PersonAt(11).hatchAt>0 && g.Following==11,"arrange incubation and follow tamer");
-        Key('c');Key('i');Tap("職歴・転職");Tap("魔王軍に志願");
+        Key('c');Key('i');
+        Check(g.Selected==11 && g.World.Data.controlled==11,"inspection still refers to the tamer after centering");
+        Key(27);Key(27);Key('c');Key('i');Tap("職歴・転職");Tap("魔王軍に志願");
         Check(!g.World.Hero.army,"enrolment confirmation");Tap("入隊する");Check(g.World.Hero.army,"voluntary admission");
         Key('n');Tap("黒曜の継承戦");Key('k');Tap("決闘場を見る");
         Check(Math.Abs(g.Camera.focus.X-Town.Arena.x)<.01f,"arena entrance");

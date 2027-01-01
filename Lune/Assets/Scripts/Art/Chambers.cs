@@ -225,12 +225,21 @@ namespace Lune.Art
             }
             var target=yard+Z(1.214f);
             g.Box(target+Y(.11f),.82f,.156f,.647f,Oak);
-            g.Pole(target,target+Y(1.65f),.086f,.085f,Cedar);
+            v.target=Add(a.dark?"Fort practice target":"Royal practice target");
+            g=v.target.mesh;
+            v.target.position=target;
+            g.Pole(default,Y(1.65f),.086f,.085f,Cedar);
             for(int i=0;i<4;i++)
             {
-                var n=target+Y(1.25f)-Z(i*.043f);
+                var n=Y(1.25f)-Z(i*.043f);
                 float radius=.5f-i*.122f;
                 g.Pole(n,n-Z(.047f),radius,radius,i%2==0?Oxblood:Pearl,14);
+            }
+            for(int i=0;i<v.chips.Length;i++)
+            {
+                var chip=v.chips[i]=Add("Practice splinter");
+                chip.mesh.Pole(-Y(.046f),Y(.043f),.014f,.004f,i%2==0?0xf7ca83:0xb87b3c,4);
+                chip.visible=chip.casts=false;
             }
         }
         const int SilverCup=0x989691;

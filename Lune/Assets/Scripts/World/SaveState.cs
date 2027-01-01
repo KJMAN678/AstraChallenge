@@ -32,6 +32,7 @@ namespace Lune
         internal Person CopyForSave()
         {
             var copy=(Person)MemberwiseClone();
+            copy.smithy=smithy?.Copy();
             copy.levels=(int[])levels.Clone();
             copy.experience=(int[])experience.Clone();
             copy.traits=(int[])traits.Clone();

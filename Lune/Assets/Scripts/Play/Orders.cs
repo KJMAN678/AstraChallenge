@@ -9,6 +9,11 @@ namespace Lune.Play
             float w=566,x=(W-w)/2f,y=H-96;
             if(panel && edge==1)y-=96;
             if(InTrial && !panel)y-=58;
+            if(Get(p.orderTarget) is Person target)
+            {
+                Rect(x+14,y-34,224,33,Night,6,.92f);
+                Text((p.order==Order.Defend?"護衛　":"優先攻撃　")+target.name,x+27,y-34,201,33,14,Gold);
+            }
             Card(x,y,w,70);
             Text(p.name,x+20,y+10,128,29,17,Gold,0,1);
             Text("HP   "+p.hp+" / "+p.maxHP,x+20,y+36,125,25,14,Pale);

@@ -53,16 +53,19 @@ namespace Lune
             return true;
         }
 
-        public bool DirectBuy(TradeGood item)
+        public bool DirectBuy(TradeGood item,int building=-1)
         {
             var p=PersonAt(Data.controlled);
-            if(p==null || !p.manual || !p.CanFight || p.IsCreature || p.Infant || p.party>=0 || p.battle>=0 ||
-                (uint)item>4 || item==TradeGood.Sword&&p.hasSword || item==TradeGood.Armour&&p.hasArmour)return false;
-            var store=FindShop(p,item);
-            if(store==null || Destroyed(store.building))return false;
+            if(p==null || p.rescuing>=0 || !p.CanFight || p.IsCreature || p.Infant || p.party>=0 || p.battle>=0 ||
+                (uint)item>=Settings.Goods.Length || Equipment.IsGear(item) && !p.Improves(item))return false;
+            var store=building<0?FindShop(p,item):Shop(building);
+            if(store==null || store.closed || store.owner<0 || store.owner==p.id || Destroyed(store.building) ||
+               !store.Carries(item) || store.Count(item)<=0 || Wallet(p).gold<store.Price(item))return false;
+            TakeControl(p);
             if(p.id<3)Data.living=true;
             NoLongerBusy(p);
             ShopPlan(p,store,item,Settings.Goods[(int)item]+"を探そう。");
+            p.namedShop=building>=0 && p.act==Intent.Travel;
             return p.act==Intent.Travel;
         }
         bool PrepareSupplies(Person p)
@@ -78,6 +81,7 @@ namespace Lune
             if(p.food<1 && Browse(TradeGood.Ration,"旅の食べ物もそろえよう。",0))return true;
             if(Day==0 && p.dream!=Dream.DefeatKing)return false;
             int reserve=Reserve(Wallet(p));
+            if(SeekUpgrade(p,reserve))return true;
             if(!p.hasArmour && p.job==Profession.Warrior &&
                Browse(TradeGood.Armour,"胸当てを着けていこう。",reserve))return true;
             return p.remedies==0 && Browse(TradeGood.Remedy,"念のため、薬草も。",reserve);

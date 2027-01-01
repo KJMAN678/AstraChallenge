@@ -54,10 +54,12 @@ namespace Lune.Play
         }
         void Atlas()
         {
-            Sheet(World.Towns.Count>1?World.RegionName+" 周辺図":"リュネ周辺図","地名を選ぶと、その場所へカメラが移ります。　金色の点はお気に入りです。",849,581,Mark.Diamond);
+            Sheet(World.Towns.Count>1?World.RegionName+" 周辺図":"リュネ周辺図",World.Data.controlled>=0?
+                "憑依中　地面で移動、地名や人の点で指示。地名の「現地を見る」でカメラだけ移動。":
+                "地名を選ぶと、その場所へカメラが移ります。　金色の点はお気に入りです。",849,581,Mark.Diamond);
             float x=pageX+24,y=pageY+103,w=pageW-48,h=pageH-194;
             Rect(x,y,w,h,0x2b5049,10);
-            Area(x,y,w,h,Button.None);
+            Area(x,y,w,h,Button.MapGround);
             float U(float a)=>x+(a+32)/91*w;
             float V(float a)=>World.IsRealm?y+(33-a)/60*h:y+(19-a)/46*h;
             void Path(float x0,float z0,float x1,float z1,int color,float size)

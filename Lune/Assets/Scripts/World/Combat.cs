@@ -3,6 +3,28 @@ using System.Collections.Generic;
 
 namespace Lune
 {
+    // A successful contact is briefly visible even when the same tick closes
+    // the encounter and clears both participants' targets. Never replay a cue
+    // on loading a save, or infer a hit from a cancelled wind-up.
+    public sealed partial class Person
+    {
+        [NonSerialized] internal long contactAt=-100,interruptedAt=-100;
+        [NonSerialized] internal float attackFacing;
+        [NonSerialized] internal Spot contactPoint;
+        [NonSerialized] internal bool blocked;
+        [NonSerialized] internal AttackKind contactKind;
+        internal void CancelCast(long now)
+        {
+            if(castingAt<0)return;
+            interruptedAt=now;attackFacing=heading;castingAt=-1;
+        }
+        internal void Contact(Person other,long now)
+        {
+            contactAt=now;contactPoint=other.Ground;contactKind=technique;attackFacing=heading;
+            blocked=other.guarding && technique!=AttackKind.Heal;
+        }
+    }
+
     public sealed partial class World
     {
         bool ReadySide(int[] people,HashSet<int> used)
@@ -39,21 +61,36 @@ namespace Lune
                 p.pos=p.Ground;p.distance=p.WalkDistance;p.ClearApproach();
             }
             p.battle=e.id;
-            p.escaped=false;p.guarding=false;p.order=Order.Auto;p.enemy=p.castingAt=-1;
+            p.escaped=false;p.guarding=false;p.order=Order.Auto;p.orderTarget=-1;p.enemy=p.castingAt=-1;
             p.readyAt=Now+RandomInt(5,16);
             p.onDuty=false;
             SetAct(p,e.duel?Intent.Duel:Intent.Battle,0);
             p.Face(PersonAt(Array.IndexOf(e.left,p.id)>=0?e.right[0]:e.left[0]).pos);
             if(group!=null)group.stage=Journey.Engage;
         }
+        public Order TargetOrder(Person p,Person target)
+        {
+            var fight=Fight(p);
+            if(!Possessing(p) || !p.CanFight || p.escaped || fight==null || fight.ended || fight.duel ||
+               target==null || target==p || !target.CanFight || target.escaped || Fight(target)!=fight)return Order.Auto;
+            return (Array.IndexOf(fight.left,p.id)>=0)==(Array.IndexOf(fight.left,target.id)>=0)?Order.Defend:Order.Attack;
+        }
+        public bool CommandAt(int who)
+        {
+            var p=PersonAt(Data.controlled);
+            var order=TargetOrder(p,PersonAt(who));
+            if(order==Order.Auto || !Command(order))return false;
+            p.orderTarget=who;
+            return true;
+        }
         public bool Command(Order order)
         {
             var p=PersonAt(Data.controlled);
-            if(p==null || !p.manual || !p.CanFight || p.battle<0 ||p.act==Intent.Duel ||(uint)order>3)return false;
-            p.order=order;
+            if(p==null || !p.CanFight || p.battle<0 ||p.act==Intent.Duel ||(uint)order>3)return false;
+            p.order=order;p.orderTarget=-1;
             if(order==Order.Retreat)
             {
-                p.castingAt=-1;p.Stay();p.readyAt=Now;p.Think("ここは退こう！",Now);
+                p.CancelCast(Now);p.Stay();p.readyAt=Now;p.Think("ここは退こう！",Now);
             }
             else if(order==Order.Defend)p.Think("背中は任せて。",Now);
             else if(order==Order.Attack)p.Think("突破する！",Now);
@@ -74,7 +111,7 @@ namespace Lune
         {
             int martial=p.strength*3+p.vitality*2+p.agility+p.Level*3;
             int arcane=CanUse(p,Skill.Fire)?p.intellect*3+9:CanUse(p,Skill.Heal)?p.spirit*2+5:0;
-            return martial+MagicPower(p,arcane)+(CanUse(p,Skill.Sunblade)?26:0)+p.maxHP/4+(p.equipped?14:0)+(p.hasArmour?10:0)+(p.talent!=Talent.None?5:0);
+            return martial+MagicPower(p,arcane)+(CanUse(p,Skill.Sunblade)?26:0)+p.maxHP/4+(p.equipped?14+2*p.BladeBonus:0)+(p.hasArmour?10+2*p.ArmourBonus:0)+(p.talent!=Talent.None?5:0);
         }
 
         void Strike(Person p,Person target)
@@ -88,6 +125,7 @@ namespace Lune
                 if(!CanUse(p,Skill.Heal)||p.mp<6)return;
                 p.mp-=6;target.hp=Math.Min(target.maxHP,target.hp+MagicPower(p,12+p.spirit+p.Level));
                 target.Think("助かった……。",Now);
+                p.Contact(target,Now);
                 RecordAid(p,target);return;
             }
             int raw;
@@ -99,15 +137,16 @@ namespace Lune
             }
             else
             {
-                raw=4+p.strength/2+p.Level/2+(p.equipped?5:0)+(type==AttackKind.Crush?5:0)-target.vitality/4;
+                raw=4+p.strength/2+p.Level/2+(p.equipped?5+p.BladeBonus:0)+(type==AttackKind.Crush?5:0)-target.vitality/4;
             }
             if(CanUse(p,Skill.Sunblade))raw+=target.army?10:6;
             if(GuardedByHero(target))raw=raw*4/5;
-            if(target.hasArmour)raw-=3;
+            if(target.hasArmour)raw-=3+target.ArmourBonus;
             if(target.guarding)raw=(int)(raw*.52f);
             int damage=Math.Max(2,raw+RandomInt(-2,3));
             if(Choose(100)<Math.Min(18,p.luck))damage=damage*3/2;
             target.hp=Math.Max(0,target.hp-damage);target.hitAt=Now;target.lastHurtBy=p.id;
+            p.Contact(target,Now);
             if(target.hp<=0)Down(target);
         }
         partial void RecordAid(Person healer,Person hurt);
@@ -146,6 +185,7 @@ namespace Lune
                 }
                 return;
             }
+            if(p.orderTarget>=0 && TargetOrder(p,PersonAt(p.orderTarget))!=p.order)p.orderTarget=-1;
             p.guarding=p.order==Order.Defend;
             if(Now<p.readyAt || UseRemedy(p))return;
             Person target=null;
@@ -155,7 +195,9 @@ namespace Lune
                 foreach(int id in friends)
                 {
                     var ally=PersonAt(id);
-                    if(ally.CanFight && ally.hp*2<ally.maxHP && (target==null||ally.hp<target.hp))target=ally;
+                    if(!ally.CanFight || ally.escaped || ally.hp*2>=ally.maxHP)continue;
+                    if(ally.id==p.orderTarget){target=ally;break;}
+                    if(target==null || ally.hp<target.hp)target=ally;
                 }
                 if(target!=null)technique=AttackKind.Heal;
             }
@@ -167,7 +209,13 @@ namespace Lune
                     Person foe=PersonAt(id);
                     if(!foe.CanFight||foe.escaped)continue;
                     float score=p.pos.Distance(foe.pos)+(foe.guarding?-3.15f:0);
+                    if(p.order==Order.Attack && id==p.orderTarget){target=foe;break;}
                     if(p.order==Order.Attack)score+=foe.hp*.023f;
+                    if(p.order==Order.Defend && p.orderTarget>=0)
+                    {
+                        if(foe.enemy==p.orderTarget || foe.castingAt==p.orderTarget)score-=100;
+                        else score+=foe.pos.Distance(PersonAt(p.orderTarget).pos);
+                    }
                     if(p.order==Order.Defend && foe.enemy>=0 && foe.enemy!=p.id)score-=2.5f;
                     if(score<best){target=foe;best=score;}
                 }
@@ -217,7 +265,8 @@ namespace Lune
                 foreach(int id in team)
                 {
                     var p=PersonAt(id);
-                    p.battle=-1;p.enemy=-1;p.castingAt=-1;p.guarding=false;p.order=Order.Auto;p.escaped=false;
+                    p.CancelCast(Now);
+                    p.battle=-1;p.enemy=-1;p.guarding=false;p.order=Order.Auto;p.orderTarget=-1;p.escaped=false;
                     if(p.hp<=0 && wiped && !e.duel)
                     {
                         Die(p,Cause.Combat);

@@ -57,7 +57,7 @@ static partial class Program
         game.Input(3,hero.X,hero.Y,0,0);Step();Choose("憑依");
         Click(litter.X,litter.Y);Choose("21Gを負担して蘇生");
         Check(alan.Alive && w.Wallet(alan).gold==0 && w.Wallet(w.Hero).gold==79 && w.Data.revivals==1 &&
-              game.Following==14 && w.Data.controlled==0 && alan.Recalls(0,MemoryKind.Rescued),"pay and observe recovery");
+              game.Following==14 && w.Possessing(alan) && !alan.manual && alan.Recalls(0,MemoryKind.Rescued),"pay and observe recovery");
         Key(27);
         var restored=Clone(w);Tick(restored,390);
         Check(restored.PersonAt(14).Alive && restored.Data.rebuilt>=1 && restored.Available(3),"life resumes, workshop rebuilt");

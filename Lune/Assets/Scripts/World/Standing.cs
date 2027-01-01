@@ -129,7 +129,7 @@ namespace Lune
             var act=Purpose(p);
             // Even the introductory party can share a destination with a
             // patrol. Only the owner and a practising fighter need exact marks.
-            return act==Intent.Council || act==Intent.Nest ||
+            return act==Intent.Council || act==Intent.Coronation || act==Intent.Nest ||
                 act==Intent.Tend && (p.shop>=0 || p==Seller) ||
                 !Data.living && p==Seller && act==Intent.Return ||
                 act==Intent.Train && Town.PracticePost(goal,p.Stature)>=0;
