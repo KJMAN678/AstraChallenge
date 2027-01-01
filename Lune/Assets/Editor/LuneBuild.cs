@@ -18,7 +18,7 @@ namespace Lune.Tools
             if(EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new BuildFailedException("再生を止めてからビルドしてください。");
             var root=Path.GetFullPath(Path.Combine(Application.dataPath,".."));
-            string output=Path.GetFullPath(Path.Combine(root,"..","Builds","Lune.app"));
+            string output=Path.GetFullPath(Path.Combine(root,"..","Builds","Unity","Lune.app"));
             string[] args=Environment.GetCommandLineArgs();
             int arg=Array.IndexOf(args,"--lune-output");
             if(arg>=0 && arg+1<args.Length)output=Path.GetFullPath(args[arg+1]);
@@ -29,7 +29,7 @@ namespace Lune.Tools
             var target=NamedBuildTarget.Standalone;
             PlayerSettings.companyName="AstraChallenge";
             PlayerSettings.productName="Lune";
-            PlayerSettings.bundleVersion="0.10.3";
+            PlayerSettings.bundleVersion="0.12.1";
             PlayerSettings.SetApplicationIdentifier(target,"local.astrachallenge.lune");
             PlayerSettings.SetScriptingBackend(target,ScriptingImplementation.Mono2x);
             PlayerSettings.fullScreenMode=FullScreenMode.Windowed;

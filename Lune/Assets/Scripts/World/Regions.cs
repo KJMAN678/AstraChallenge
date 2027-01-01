@@ -109,13 +109,13 @@ namespace Lune
         }
         int BuyFromNeighbour(Stock shop,TradeGood goods,int wanted,int unitPrice)
         {
-            if(districts.Length==1)return 0;
+            if(districts.Length==1 || Storming)return 0;
             World origin=null;Stock stock=null;
             int spare=0;
             for(int i=1;i<districts.Length;i++)
             {
                 var peer=districts[(Region+i)%districts.Length];
-                if(peer.Data.abandoned)continue;
+                if(peer.Data.abandoned || peer.Storming)continue;
                 int reserve=goods==TradeGood.Groceries?peer.active.Count:goods==TradeGood.Ration?8:3;
                 void Assess(Stock s)
                 {

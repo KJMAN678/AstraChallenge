@@ -10,6 +10,7 @@ namespace Lune
         internal State CopyForSave()
         {
             var copy=(State)MemberwiseClone();
+            copy.events=events?.Copy();
             copy.journal=new List<Entry>(journal);
             copy.freight=new List<Shipment>(freight);
             copy.people=people.ConvertAll(p=>p.CopyForSave());

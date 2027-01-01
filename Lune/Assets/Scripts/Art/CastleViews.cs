@@ -42,28 +42,15 @@ namespace Lune.Art
             if(a.dark)Habitats(v,c);else PalaceGarden(v,c);
             return v;
         }
-        void RevealCourts(World w,Lens lens,Spot? tracked,float fraction)
+        void RevealCourts(World w,bool roofsVisible,float fraction)
         {
-            var focus=new Spot(lens.focus.X,lens.focus.Z);
             void Reveal(CourtView v)
             {
                 var a=v.plan;
                 bool built=a.dark || w.Available((int)Place.Castle);
-                bool open=built && (a.CutAway(focus,lens.height) ||
-                    tracked.HasValue && a.CutAway(tracked.Value,lens.height));
-                if(a.dark)obsidianGate.visible=!open;
-                else
-                {
-                    int site=(int)Place.Castle;
-                    masks[site].visible=built && !open;
-                    rooms[site].visible=false;
-                    if(open)
-                    {
-                        // Towers in the neighbouring precinct can otherwise hide the front rooms.
-                        foreach(var landmark in new[]{(int)Place.Church,(int)Place.Barracks})
-                            if(masks[landmark].visible && focus.z>10 && focus.z<25)masks[landmark].visible=false;
-                    }
-                }
+                bool open=built && !roofsVisible;
+                if(a.dark)obsidianGate.visible=roofsVisible;
+                else rooms[(int)Place.Castle].visible=false;
                 v.shell.visible=built && !open;
                 v.ground.visible=v.courtyard.visible=built;
                 v.garden.visible=v.rooms.visible=v.table.visible=open;

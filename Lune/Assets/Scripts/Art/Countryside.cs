@@ -95,12 +95,17 @@ namespace Lune.Art
             for(int i=0;i<270;i++)
             {
                 float x=r.Range(-35,51),z=r.Range(-31,40);
+                if(MoonHalls.Inside(new Spot(x,z),1.7f))continue;
                 if(HasCourts && (x>39 && z>7 && z<33 || x< -11.5f && x>-33 && z>7 && z<30))continue;
                 if((x>-27 && x<18 && z>-21 && z<18) || (x>17 && z>-13 && z<14) || (x>4.75f&&x<11.25f) || Math.Abs(z-1.45f)<1.8f)continue;
                 if(x>=-30.82f && x<=-20 && z>=-26.07f && z<8 || x>=-20 && x<5 && z>=-25.76f && z<=-19.95f ||
                    x>11.25f && x<21.18f && z>=-25.49f && z< -2.2f)continue;
                 V v=P(x,-.085f,z);
                 float h=r.Range(1.8f,5.4f);
+                // Keep the southern foreground below the chest and the exit
+                // even when the viewer is panning without a tracked resident.
+                if(x>19 && x<43 && z<MoonHalls.South && z>MoonHalls.South-9)
+                    h=Math.Min(h,Math.Max(.94f,(MoonHalls.South-z)*.46f));
                 detail.Pole(v,v+Y(h*.75f),.151f,.086f,Cedar,6);
                 for(int j=0;j<3;j++)
                     leaves.Pole(v+Y(h*(.18f+j*.212f)),v+Y(h*(.63f+j*.212f)),h*(.24f-.046f*j),0,r.Tone(j==0?0x32583e:0x52743f,.27f),8);

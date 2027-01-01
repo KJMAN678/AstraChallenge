@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Lune.Art;
 using static Lune.Art.Draw;
 using Realm=Lune.World;
 
@@ -14,7 +15,7 @@ namespace Lune.Play
         static readonly string[] tasks={"配給のみ","守備","進軍","任務解除"};
         bool OnTable(Person p,float x,float y)
         {
-            if(!World.MayCommand(p) || Camera.height>18.3f)return false;
+            if(RoofsVisible || !World.MayCommand(p) || Camera.height>Lens.LocalHeight)return false;
             var centre=(p.army?CastlePlan.Black:CastlePlan.Royal).table;
             var hit=Camera.OnPlane(x/W,y/H,.93f);
             return Math.Abs(hit.X-centre.x)<1.29f && Math.Abs(hit.Z-centre.z)<.9f;
@@ -22,7 +23,7 @@ namespace Lune.Play
         void TableHint()
         {
             var p=Get(World.Data.controlled);
-            if(!World.MayCommand(p) || dragging || Camera.height>18.3f)return;
+            if(RoofsVisible || !World.MayCommand(p) || dragging || Camera.height>Lens.LocalHeight)return;
             var centre=(p.army?CastlePlan.Black:CastlePlan.Royal).table;
             var uv=Camera.Project(P(centre,1));
             if(uv.X<.05f || uv.X>.95f || uv.Y<.04f || uv.Y>.94f)return;

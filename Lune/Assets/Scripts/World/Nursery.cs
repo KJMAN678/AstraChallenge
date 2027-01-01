@@ -10,7 +10,7 @@ namespace Lune
         public static readonly Spot KeeperMark=CastlePlan.Nest+new Spot(-1.45f,.48f);
         public float NestTime=>!IsRealm || Court.crack<0?float.NegativeInfinity:(Now-Court.crack)/(float)Hz;
         public bool NestActive=>NestTime>=-90 && NestTime<NestSeconds;
-        bool FreeToMeet(Person p)=>p!=null && p.CanFight && !p.manual && !p.Infant && p.battle<0 && p.party<0 &&
+        bool FreeToMeet(Person p)=>p!=null && !p.Sick && p.nursing==0 && !p.foreigner && p.act!=Intent.Shelter && p.CanFight && !p.manual && !p.Infant && p.battle<0 && p.party<0 &&
             p.rescuing<0 && p.taming<0 && p.defending<0 && p.repairing<0 && !IsContestant(p) && !p.training &&
             p.posting==Posting.Free && p.gathering<0 && p.act!=Intent.Nest && p.act!=Intent.Council &&
             p.act!=Intent.Audience && p.act!=Intent.Mess;

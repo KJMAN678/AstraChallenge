@@ -17,6 +17,9 @@ static partial class Program
             if(args.Length>0 && args[0]=="--story-raids")return StoryRaids();
             if(args.Length>0 && args[0]=="--truce"){TruceChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
             if(args.Length>0 && args[0]=="--courts"){CourtChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
+            if(args.Length>0 && args[0]=="--roofs"){RoofChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
+            if(args.Length>0 && args[0]=="--events"){EventChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
+            if(args.Length>0 && args[0]=="--exploration"){ExplorationChecks();Console.WriteLine($"PASS  {assertions} checks");return 0;}
             if(args.Length>0 && args[0]=="--spacing")return CheckStopSpacing(args);
             if(args.Length>0 && args[0]=="--ollama")return Ollama(args);
             if(args.Length>1 && args[0]=="--trace")return Trace(args);
@@ -33,6 +36,9 @@ static partial class Program
             Living();
             Openings();
             Quests();
+            ExplorationChecks();
+            RoofChecks();
+            EventChecks();
             Kin();
             Continuity();
             Stories();

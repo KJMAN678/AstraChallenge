@@ -37,6 +37,7 @@ namespace Lune
         };
         public static string Requirement(Profession job)=>job switch
         {
+            Profession.Hero=>"星の印を持つ者だけが就ける特別職",
             Profession.Warrior=>"稽古場で基礎訓練を終える",Profession.Mage=>"基礎魔法の試験に合格する",
             Profession.Priest=>"教会で修行する",Profession.Merchant=>"空き店舗と開業資金85Gを用意する",
             Profession.Guard=>"近衛兵の採用試験に合格する",Profession.Tamer=>"魔王軍に入り、育成訓練を受ける",
@@ -44,12 +45,13 @@ namespace Lune
         };
         public void RequestTraining(Person p,Profession job)
         {
+            if(job==Profession.Hero && p.legend==LegendOrigin.None)return;
             if(!p.Adult||p.IsCreature||!p.Alive || (p.job==job&&!p.apprentice))return;
             p.revision++;p.wantsJob=true;p.aspiring=job;p.nextTraining=Now;
         }
         public bool CompleteTraining(Person p,Profession job)
         {
-            if(!p.Alive||!p.Adult||p.IsCreature)return false;
+            if(!p.Alive||!p.Adult||p.IsCreature || job==Profession.Hero && p.legend==LegendOrigin.None)return false;
             if(job==Profession.Guard && p.strength+p.vitality+p.agility<21){p.traits[3]++;return false;}
             if(job==Profession.Mage&&p.intellect<7){p.traits[5]++;return false;}
             if(job==Profession.Tamer && !p.army)return false;
@@ -69,8 +71,9 @@ namespace Lune
         }
         public bool ChangeJob(Person p,Profession job)
         {
-            if(p==null||!p.Alive||!p.Adult||p.IsCreature || (!p.apprentice && p.job==job)||
+            if(p==null||!p.Alive||!p.Adult||p.IsCreature || p.foreigner || (!p.apprentice && p.job==job)||
                p.act==Intent.Battle || p.act==Intent.Fallen ||p.act==Intent.Duel)return false;
+            if(job==Profession.Hero && (p.legend==LegendOrigin.None || p.army))return false;
             int site=-1;
             if(job==Profession.Merchant)
             {
@@ -91,7 +94,7 @@ namespace Lune
             p.apprentice=false;
             p.levels[(int)job]=Math.Max(1,p.levels[(int)job]);
             if(job==Profession.Merchant){p.shopAmbition=false;OpenShop(p,site);}
-            p.equipped=p.hasSword && (job==Profession.Warrior || job==Profession.Guard);
+            p.equipped=p.hasSword && (job==Profession.Warrior || job==Profession.Guard || job==Profession.Hero);
             p.nextWork=Now;
             SetAct(p,p.manual?Intent.Manual:Intent.Rest,2,"新しい日々が始まる。");
             Learn(p);
@@ -104,6 +107,7 @@ namespace Lune
             house=-1;place=Town.Concert;work=Intent.Work;
             switch(p.job)
             {
+                case Profession.Hero:place=Town.At(Place.Guild);work=Intent.Train;break;
                 case Profession.Warrior:TryTrainingPlace(p,out place);work=Intent.Train;break;
                 case Profession.Guard:
                     place=Choose(4) switch {0=>Town.Exit,1=>Town.At(Place.Castle),2=>Town.At(Place.Barracks),_=>new Spot(4.7f,.76f)};
@@ -124,7 +128,7 @@ namespace Lune
             int income=0;
             switch(p.job)
             {
-                case Profession.Warrior:income=10+Choose(5);break;
+                case Profession.Hero:case Profession.Warrior:income=10+Choose(5);break;
                 case Profession.Priest:income=12;break;
                 case Profession.Mage:income=11+Math.Min(5,p.Level/4);break;
                 case Profession.Guard:income=15;break;

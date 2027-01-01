@@ -36,7 +36,16 @@ static partial class Program
         Check(loaded.RecoveryOf(loaded.Hero)==RevivalStage.None,"healthy onlooker");
 
         var payer=w.Hero;
-        Check(w.Possess(payer.id) && w.MaySupport(alan,payer) && !w.Sponsor(alan,21),"offer requires local presence");
+        Check(w.Possess(payer.id) && w.MaySupport(alan,payer),"an independent adult can offer to help");
+        // The returning adventurer can be a rescuer himself. Walk him just
+        // outside the church if he has already delivered another casualty.
+        var porch=Town.At(Place.Church);
+        if(payer.pos.Distance(porch)<=1.83f)
+        {
+            Check(w.Direct(Town.Start),"walk away from the altar");
+            for(int i=0;i<6*World.Hz && payer.pos.Distance(porch)<=1.83f;i++)w.Step();
+        }
+        Check(payer.pos.Distance(porch)>1.83f && !w.Sponsor(alan,21),"offer requires local presence");
         const int width=1040,height=660;
         var g=new Game(Scenario.Kingdom);
         g.SetWorld(w);

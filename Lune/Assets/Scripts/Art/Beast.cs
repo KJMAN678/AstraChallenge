@@ -7,6 +7,8 @@ namespace Lune.Art
 {
     public abstract class Actor : Model
     {
+        internal RoomLayout layout;
+        protected V BodyRoot(Person p)=>layout?.Root(p)??Indoors.Root(p);
         public abstract void Pose(World world,float dt,float fraction=0);
     }
 
@@ -114,7 +116,7 @@ namespace Lune.Art
             float hit=CombatMotion.Pulse(p,world.Now+fraction);
             float down=p.act==Intent.Fallen||p.act==Intent.Camp?.346f:0;
             float h=.623f-.026f*Cos(phase*2)*walk+.011f*Sin(sec*2.4f)-down;
-            V root=Indoors.Root(p)+P(p.Velocity)*(fraction/World.Hz);
+            V root=BodyRoot(p)+P(p.Velocity)*(fraction/World.Hz);
             Q rot=Rotation(yaw);
             trunk.position=root+V.Transform(P(0,h,.279f*hit)*scale,rot);trunk.scale=scale;
             trunk.rotation=rot*Rotation(0,-8*hit+2.4f*Sin(phase*2)*walk,2*Sin(phase)*walk);

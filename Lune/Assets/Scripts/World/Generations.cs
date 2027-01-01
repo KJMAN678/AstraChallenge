@@ -65,12 +65,13 @@ namespace Lune
             if(mother==null||father==null||!mother.Adult||!father.Adult||mother==father||
                mother.IsCreature||father.IsCreature||!mother.Alive||!father.Alive||mother.spouse!=father.id ||father.spouse!=mother.id)return null;
             var preferred=Choose(2)==0?mother.job:father.job;
+            if(preferred==Profession.Hero)preferred=Profession.Warrior;
             var child=AddResident(HouseholdName(Count,father),0,preferred,Choose(2)==0?mother.species:father.species,
                 Choose(2)==0,mother.home,0,0,Dream.Family,mother.id);
             child.mother=mother.id;child.father=father.id;child.guardian=mother.id;
             child.royal=mother.royal || father.royal;
             child.born=Now;child.nextBirthday=Now+YearTicks;child.army=mother.army && father.army;
-            child.spouse=-1;child.levels=new int[8];child.apprentice=true;child.inside=Wallet(mother).house;
+            child.spouse=-1;child.levels=new int[Terms.Jobs.Length];child.apprentice=true;child.inside=Wallet(mother).house;
             if(IsRealm && King!=null && AtPalace(mother) && King.family==child.family)
             {
                 MoveToCourt(King);
@@ -111,6 +112,7 @@ namespace Lune
         {
             var parent=p.Adopted?PersonAt(p.adoptiveParents[0]):PersonAt(p.mother)??PersonAt(p.father);
             Profession inherited=parent?.job??p.job;
+            if(inherited==Profession.Hero)inherited=Profession.Warrior;
             if(p.dream==Dream.Trade)return Profession.Merchant;
             if(p.dream==Dream.Read||p.talent==Talent.Spark)return Profession.Mage;
             if(p.dream==Dream.Adventure || p.dream==Dream.DefeatKing)return Profession.Warrior;
@@ -143,6 +145,7 @@ namespace Lune
             {
                 p.apprentice=true;
                 p.leavingHome=!p.army;
+                if(p.legend==LegendOrigin.Birth && Awaken(p))return;
                 ChooseVocation(p,FirstJob(p));
             }
         }
@@ -174,7 +177,7 @@ namespace Lune
         }
         public void Reconsider(Person p,Fact occasion,Person other)
         {
-            if(!p.Alive)return;
+            if(!p.Alive || p.Champion && p.dream==Dream.DefeatKing)return;
             bool pending=false;
             OfferDecision(p,other,occasion,ref pending);
             if(!pending)GiveDream(p.id,Reflect(p,occasion));

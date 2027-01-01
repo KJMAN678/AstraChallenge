@@ -1,4 +1,4 @@
-// Mac-only inspection host for the same generated scene used by Lune's Unity project.
+// Native Metal host for the shared simulation, including headless render checks.
 // Build with Apple command line tools, no third-party rendering engine.
 #import <AppKit/AppKit.h>
 #import <MetalKit/MetalKit.h>
@@ -39,6 +39,8 @@ struct OverlayCommand {
 };
 static std::vector<OverlayCommand> overlay;
 static bool hadOverlay=false;
+static float uiScale=1;
+extern "C" void scaleHUD(float scale){uiScale=scale;}
 extern "C" void submitUI(int kind,int color,float opacity,float x,float y,float w,float h,float radius,
                          int size,int align,const char* text)
 {
@@ -50,6 +52,8 @@ static NSColor* colorOf(int rgb,float a)
 }
 static void paintUI()
 {
+    [NSGraphicsContext saveGraphicsState];
+    CGContextScaleCTM(NSGraphicsContext.currentContext.CGContext,uiScale,uiScale);
     for(const auto& c : overlay)
     {
         NSColor *color=colorOf(c.rgb,c.alpha);
@@ -78,6 +82,7 @@ static void paintUI()
             path.lineWidth=c.r;path.lineCapStyle=NSLineCapStyleRound;[path stroke];
         }
     }
+    [NSGraphicsContext restoreGraphicsState];
 }
 @interface LuneOverlay : NSView @end
 @implementation LuneOverlay
@@ -290,6 +295,7 @@ static int benchmark(int w,int h,int n) {
 -(void)keyDown:(NSEvent*)e{
     if(e.isARepeat)return;
     NSString *ch=e.charactersIgnoringModifiers.lowercaseString;
+    if(e.modifierFlags & (NSEventModifierFlagCommand|NSEventModifierFlagControl|NSEventModifierFlagOption))return;
     if(ch.length>0)Input(5,0,0,0,[ch characterAtIndex:0]);
 }
 -(void)windowWillClose:(NSNotification*)notification {
@@ -324,7 +330,7 @@ extern "C" int startLune(const char* shaderPath,int w,int h,const char* path,int
         NSWindow *window=[[NSWindow alloc] initWithContentRect:rect
             styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable
             backing:NSBackingStoreBuffered defer:NO];
-        window.title=@"鐘の町リュネ   —   鐘の広場";
+        window.title=@"鐘の町リュネ";
         window.acceptsMouseMovedEvents=YES;
         window.contentMinSize=NSMakeSize(800,530);
         window.releasedWhenClosed=NO;

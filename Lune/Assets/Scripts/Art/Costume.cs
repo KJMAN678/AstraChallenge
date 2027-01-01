@@ -24,15 +24,16 @@ namespace Lune.Art
             woman=p.female;
             var job=p.job;
             wizard=p.Adult && job==Profession.Mage;
-            armour=p.Adult && (job==Profession.Warrior||job==Profession.Guard);
+            armour=p.Adult && (job==Profession.Warrior||job==Profession.Guard||job==Profession.Hero);
             apron=p.form==BeastKind.Hearth || p.Adult && (job==Profession.Merchant||job==Profession.Smith);
             robe=wizard||p.Adult && job==Profession.Priest||apron;
             cloth=job switch{
-                Profession.Warrior=>0xad2723,Profession.Guard=>0x315d89,Profession.Priest=>0xeae1cc,
+                Profession.Hero=>0xf7ebac,Profession.Warrior=>0xad2723,Profession.Guard=>0x315d89,Profession.Priest=>0xeae1cc,
                 Profession.Merchant=>0x3b6353,Profession.Smith=>0x693329,Profession.Bard=>0xc77728,
                 Profession.Mage=>0x674482,_=>0x39494c};
             if(p.Child)cloth=(p.id%5) switch {0=>0x447a76,1=>0xbc6739,2=>0x6684a3,3=>0xa46b81,_=>0xb68b41};
             if(p.royal)cloth=p.Child?0x256d80:0x274e7a;
+            if(p.foreigner)cloth=0x08746d;
             if(captain)cloth=0x204969;
             if(ruler)cloth=p.army?0x782344:0x1e4773;
             if(p.id>2)cloth=Shade(cloth,.83f+(p.id%4)*.116f);
@@ -56,6 +57,29 @@ namespace Lune.Art
                 yaw=p.heading;return;
             }
             Torso(body.mesh);FaceAndHair(head.mesh,ruler);
+            if(p.foreigner && p.hasArmour)
+            {
+                // A forked sea-green standard travels with the Nord captain.
+                var g=body.mesh;
+                var mast=P(-.27f,1.49f,-.27f);
+                g.Pole(mast-Y(1.41f),mast,.023f,.023f,Leather);
+                g.Pole(mast,mast+Y(.142f),.051f,0,Buckle);
+                for(int j=0;j<2;j++)
+                {
+                    V a=mast-Y(.054f+j*.165f),b=a-Y(.165f);
+                    V tip=a-X(.5f)-Y(j*.165f)+Z(.067f),fold=a-X(.29f)-Z(.052f);
+                    g.Face(a,b,fold-Y(.165f),fold,0x08776d);
+                    g.Tri(fold,fold-Y(.165f),tip,0x0e8b86);
+                }
+                g.Box(mast+P(-.15f,-.217f,-.023f),.105f,.105f,.041f,0xffdb76,0,0,45);
+            }
+            if(p.Champion)
+            {
+                var c=P(0,.344f,.18f);
+                body.mesh.Box(c,.1f,.1f,.017f,0x9a622c,0,0,45);
+                body.mesh.Box(c+Z(.014f),.045f,.165f,.018f,0xffcf55);
+                body.mesh.Box(c+Z(.015f),.114f,.036f,.02f,0xffed9c);
+            }
             if(ruler)Regalia.Crown(head.mesh,P(0,.083f,-.016f),1.02f);
             if(armour||wizard || p.royal)Cloak(wrap.mesh);else if(apron && woman)Skirt(wrap.mesh);else if(apron)Apron(wrap.mesh);
             Grimoire(book.mesh);

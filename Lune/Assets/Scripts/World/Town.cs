@@ -126,7 +126,7 @@ namespace Lune
             new House("楡の長屋",18.41f,-5.32f,3.45f,3.25f,3.54f,3),
         };
         // Footprints include a traveller's radius. The bridge is the only outdoor crossing.
-        static readonly int houseStart, yardStart, courtStart;
+        static readonly int houseStart, yardStart, deepStart, courtStart;
         const ulong ClosedGates=1UL<<63;
         internal static ulong GateMask(bool open)=>open?0:ClosedGates;
         static readonly List<Footprint> blocks=new List<Footprint>();
@@ -156,6 +156,8 @@ namespace Lune
             var rack=BladeRack;
             blocks.Add(new Footprint(rack.x-1.31f,rack.x+1.31f,rack.z-.46f,rack.z+.46f));
             EastPass();
+            deepStart=blocks.Count;
+            DeepPass();
             courtStart=blocks.Count;
             blocks.Add(CastlePlan.Royal.bounds);
             blocks.Add(CastlePlan.Black.bounds);
@@ -180,6 +182,7 @@ namespace Lune
 
         public static float Height(Spot p)
         {
+            if(p.z<0 && p.x>=MoonHalls.West)return MoonHalls.Height(p);
             float t=(p.x-NearBank)/(FarBank-NearBank);
             if(t<=0 || t>=1 || Math.Abs(p.z-BridgeZ)>BridgeHalf+.26f)return 0;
             return 4*t*(1-t)*.56f;

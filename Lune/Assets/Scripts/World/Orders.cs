@@ -97,7 +97,7 @@ namespace Lune
         }
         public bool AvailableForOrders(Person p,bool dark)
         {
-            if(p==null || p.army!=dark || p==King || p==Ruler || !p.CanFight || p.manual || p.battle>=0 ||
+            if(p==null || p.nursing!=0 || p.army!=dark || p==King || p==Ruler || !p.CanFight || p.manual || p.battle>=0 ||
                p.party>=0 || p.rescuing>=0 || p.taming>=0 || IsContestant(p) || p.defending>=0 ||
                p.repairing>=0 || p.act==Intent.Nest || p.training || p.inside>=0)return false;
             return dark?(p.CanWork || p.IsCreature && ReadyBeast(p) && (p.deployed || p.raisedBy<0)):Soldier(p);

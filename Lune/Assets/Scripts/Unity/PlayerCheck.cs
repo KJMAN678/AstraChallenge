@@ -228,10 +228,99 @@ namespace Lune.Player
             Expect(guest.Ground.Distance(reserved)<.001f && !guest.Walking,"finish approach");
             Debug.Log("LUNE_STANDING OK legacy layout, two readers, pick, pause, reserve, resume, x10");
         }
+        static void CheckExploration(Game g)
+        {
+            g.SetWorld(new World(Scenario.Expedition));
+            void Frame(double dt=0)=>g.Frame(dt,1280,800);
+            bool Showing(Topic topic,int who)
+            {
+                foreach(var c in g.Conversations)if(c.who==who && c.what==topic)return true;
+                return false;
+            }
+            Frame(5.85);
+            Expect(Showing(Topic.Sword,0) && !g.Hud.Exists(c=>c.kind==1),"a customer points to the sword");
+            g.Focus(0,true);Frame(1);
+            Expect(Showing(Topic.Coins,1) && !g.Hud.Exists(c=>c.kind==1 && c.text==g.World.Hero.thought),"seller replies with coins");
+            g.clock.Rate=0;Frame(2);
+            Expect(g.Save(Archive.Quick,true) && g.Load(Archive.Quick,true),"save an exchange");
+            Frame();
+            Expect(Showing(Topic.Coins,1),"resume on the same speaker");
+            g.clock.Rate=1;
+            Frame(53);
+            Expect(g.World.Party(g.World.Hero)?.depth==Descent.Library,"descend to the archive");
+            var end=g.World.Now+World.Hz*52;
+            while(!g.World.ChestOpen && g.World.Now<end)Frame(.25);
+            Expect(g.World.ChestOpen && Showing(Topic.Treasure,0) && g.World.Data.victories>=3,"treasure after the guardian");
+            long opened=g.World.Data.chestAt;
+            Expect(g.Save(Archive.Quick,true) && g.Load(Archive.Quick,true),"resume the open chest");
+            Frame(80);
+            Expect(g.World.Data.chestAt==opened && g.World.Data.returns>0 && g.World.Hero.party<0 &&
+                g.World.Data.journal.FindAll(e=>e.fact==Fact.Quest && e.line.Contains("宝箱")).Count==1,
+                "one chest and a safe return");
+            Debug.Log($"LUNE_DEPTHS OK icons, pause, saved speaker, three battles, chest={opened/(float)World.Hz:F2}s, reload and home");
+        }
+        static void CheckWorldEvents(Game g)
+        {
+            void Frame(double dt=0)=>g.Frame(dt,1280,800);
+            void Tap(string title)
+            {
+                var item=g.Hud.Find(h=>h.kind==1 && h.text==title);
+                Expect(item.text!=null,"event control "+title);
+                float x=item.x+item.w*.5f,y=item.y+item.h*.5f;
+                g.Input(1,x,y,0,0);g.Input(2,x,y,0,0);Frame();
+            }
+            g.SetWorld(new World(Scenario.Village));
+            Frame(166);
+            var original=g.World;var disk=g.Saves;
+            g.Focus(original.Mage.id,true);
+            g.clock.Rate=10;
+            Expect(g.Save(Archive.Quick,true),"save the original world");
+            long tick=original.Now;
+            g.Input(5,0,0,0,'e');Frame(.5);
+            Expect(g.MenuVisible && g.Hud.Exists(h=>h.text=="世界の異変を試す") && g.World.Now==tick,"open event menu");
+            Tap("発症を見守る");
+            Expect(g.InTrial && g.Saves==null && !g.BeginAutoSave() && !g.Save(Archive.Quick) && !g.Load(Archive.Quick),
+                "trial cannot read or write the player's slots");
+            Frame(12);
+            Expect(g.World.Events.patients>=2 && g.World.Living.Count>1,"household illness");
+            Tap("別の異変");Tap("功績");
+            Expect(g.World.PersonAt(g.World.Events.anchor).Champion,"save a life and become a hero");
+            Tap("別の異変");Tap("魔王城へ");
+            var raid=g.World.ForeignColumn;
+            Frame(13);
+            Expect(raid?.intercepted==true && !g.World.AutoAttack(true) && !g.World.AutoAttack(false),
+                "defend without a declaration of war");
+            Frame(55);
+            Expect(raid.stage==Journey.Complete && raid.seizedFood>0 && raid.seizedGold>0 &&
+                raid.roster.TrueForAll(id=>g.World.PersonAt(id).act==Intent.Abroad),"raiders carry loot across the border");
+            Tap("別の異変");Tap("王城へ");
+            raid=g.World.ForeignColumn;
+            Frame(68);
+            Expect(raid.stage==Journey.Lost && raid.seizedFood==0 && raid.seizedGold==0 &&
+                g.World.ForeignColumn==null,"guards can defeat the raiders on the road");
+            Tap("別の異変");Tap("月の出を見る");
+            Expect(g.World.Crimson && g.SkyEffect==1 && g.World.Hour==18,"moon at dusk");
+            Tap("元の世界へ");
+            Expect(!g.InTrial && g.Saves==disk && g.World==original && g.World.Now==tick && g.clock.Rate==10 &&
+                g.Following==original.Mage.id && disk.Read(Archive.Quick,out _).town.tick==tick,"resume same world, camera and rate");
+            var pos=g.Camera.focus;
+            Expect(original.StartEvent(EventKind.Quake,0,2),"start quake");
+            Frame();
+            Expect(g.Camera.focus==pos && g.clock.Rate==10 && g.Hud.Exists(h=>h.text=="現地を見る  ›"),"passive notification");
+            Tap("現地を見る  ›");Frame(.4);
+            var s=original.Events;
+            Expect(s.struck && s.damage>=2 && g.Following<0 && g.clock.Rate==10,"observe damaged buildings");
+            Expect(g.Save(Archive.Auto,true) && g.Load(Archive.Auto,true) && g.World.Events.active==EventKind.Quake &&
+                g.World.Events.damage==s.damage && g.World.Events.due==s.due && g.World.Events.random==s.random,
+                "Unity event serialization");
+            Frame(5);
+            Expect(g.World.Events.active==EventKind.None && g.World.Events.count==1,"finish without duplicate damage");
+            Debug.Log("LUNE_EVENTS OK E, isolation, care, champion, repulse and loot, moon, alert at x10, quake and reload");
+        }
         static void VerifyPlayer()
         {
             string folder=Path.Combine(Path.GetTempPath(),"Lune.Play."+Guid.NewGuid().ToString("N"));
-            var g=new Game(Scenario.Morning){Saves=new Archive(folder)};
+            var g=new Game(Scenario.Morning,folder){Saves=new Archive(folder)};
             void Frame(double dt=0)=>g.Frame(dt,1280,800);
             void Key(int key){g.Input(5,0,0,0,key);Frame();}
             void Tap(string label)
@@ -267,10 +356,13 @@ namespace Lune.Player
                 Expect(g.World.Region==3 && g.World.Now==3120 && g.World.Towns.Count==16,"clock and atlas");
                 CheckArchive(g);
                 g.Input(6,0,0,0,0);
-                var fresh=new Game(Scenario.Morning){Saves=g.Saves};
+                Key('o');
+                var fresh=new Game(Scenario.Morning,folder){Saves=g.Saves};
                 Expect(fresh.Load(Archive.Auto) && fresh.clock.Rate==10,"quit and reopen");
                 Compare(g.World,fresh.World);
                 Expect(fresh.Load(Archive.Before) && fresh.World.Now==189,"restore previous scene");
+                Expect(!fresh.RoofsVisible,"shared cutaway across restart and both earlier saves");
+                Key('o');
                 Key('n');Tap("小さな手");Tap("新しく始める");
                 Frame(1);
                 var infant=g.World.PersonAt(15);
@@ -350,6 +442,14 @@ namespace Lune.Player
                         var screen=g.Camera.Project(part.position);
                         Expect(screen.X>.04f && screen.X<.96f && screen.Y>.04f && screen.Y<.96f,"yard map framing");
                     }
+                Expect(g.RoofsVisible && Visible(Town.Houses[(int)Place.Goods].name)==1,"default roofs stay up at the yard");
+                Key(32);long paused=g.World.Now;
+                g.Input(0,640,799,0,0);Frame(.3);
+                Tap("屋根");
+                Expect(!g.RoofsVisible && g.Hud.Exists(t=>t.text=="非表示") && g.World.Now==paused &&
+                    Visible("Striped awning")==1 && Visible("Lune · chambers")==1 && Visible("Obsidian · chambers")==1,
+                    "edge button opens both courts and retains canopies");
+                g.Input(0,640,400,0,0);Frame(.4);Key(32);
                 Expect(!g.Drawables.Exists(part=>part.visible && part.mesh.label==Town.Houses[(int)Place.Goods].name),
                        "foreground roof cutaway");
                 Debug.Log("LUNE_SPARRING OK menu, loan label, two impacts, mid-stroke save, replay, return and yard map");
@@ -435,12 +535,18 @@ namespace Lune.Player
                         Visible("Lune · roof and curtain walls")==0 && g.OnScreen>0,story+" open palace");
                     Key('m');Tap("魔王城");
                     Expect(Visible("Obsidian · chambers")==1 && Visible("Obsidian · council")==1 &&
-                        Visible("Obsidian · roof and curtain walls")==0 && Visible("Lune · chambers")==0 &&
+                        Visible("Obsidian · roof and curtain walls")==0 && Visible("Lune · chambers")==1 &&
                         Visible("Amber dragon")==1 && g.OnScreen>0 && g.World==world && world.Now==0,story+" open fortress");
                     g.Input(4,640,400,-80,0);Frame();
-                    Expect(g.Camera.Overview && Visible("Lune · roof and curtain walls")==1 &&
+                    Expect(g.Camera.Overview && Visible("Lune · chambers")==1 && Visible("Obsidian · chambers")==1,
+                        story+" zoom keeps interiors");
+                    Key('o');
+                    Expect(g.RoofsVisible && g.Camera.Overview && Visible("Lune · roof and curtain walls")==1 &&
                         Visible("Obsidian · roof and curtain walls")==1 && Visible("Obsidian · chambers")==0 &&
-                        world.Now==0,story+" wheel out to both castles");
+                        Visible(Town.Houses[(int)Place.Inn].name)==1 && world.Now==0,story+" show all roofs");
+                    Key('o');
+                    Expect(!g.RoofsVisible && Visible("Lune · chambers")==1 && Visible("Obsidian · chambers")==1 &&
+                        Visible(Town.Houses[(int)Place.Inn].name+"・室内")==1,story+" hide all roofs");
                     Key('r');Tap(initial?"自動攻撃  ON":"自動攻撃  OFF");
                     Expect(world.AutoAttack(false)!=initial,story+" R switch");
                     bool previousDark=world.AutoAttack(true);
@@ -448,6 +554,7 @@ namespace Lune.Player
                     Expect(world.AutoAttack(true)!=previousDark,story+" K switch");
                     both++;
                 }
+                Debug.Log($"LUNE_ROOFS OK stories={both} O key, edge panel, courtyards, awning, zoom and preference reload");
                 Debug.Log($"LUNE_ALL_COURTS OK stories={both} interiors={both*2} via N and M");
                 Key('c');Key('m');Tap("全景を見る");
                 Expect(g.Camera.Overview && !g.MenuVisible && g.Save(Archive.Quick,true),"whole capital shortcut");
@@ -471,6 +578,8 @@ namespace Lune.Player
                 Frame(.05);
                 Expect(g.World.Court.refusals!=1 && g.World.Now==deadline,"retry at 300 ticks");
                 Debug.Log($"LUNE_TRUCE OK defaults_off={quiet} defaults_on={both-quiet} switches={both*2} tables=2 retry_ticks={15*World.Hz} save=OK");
+                CheckExploration(g);
+                CheckWorldEvents(g);
                 Debug.Log("LUNE_CHECK PASS runtime");
             }
             finally

@@ -127,7 +127,12 @@ namespace Lune.Play
 
         void Speech()
         {
-            var p=SelectedPerson;if(p==null || bubbleTime<=0||bubble.Length==0)return;
+            var p=SelectedPerson;if(p==null || bubbleTime<=0 || bubble.Length==0 || !VisibleInside(p))return;
+            // Dialogue is visual even for the followed character. Don't replay
+            // a line from that exchange as a thought when it ends.
+            if(World.InDialogue(p) || p.act==Intent.Council || p.dialogue.subject!=Topic.None &&
+                seenThought>=p.dialogue.start && seenThought<p.dialogue.end)
+            {bubbleTime=0;return;}
             var pt=Position(p,p==World.Ruler?2.46f:p.act==Intent.Read?1.54f:1.98f);
             if(pt.X<-8||pt.X>W+8||pt.Y>H-12||pt.Y<-32)return;
             float width=Math.Min(436,bubble.Length*15+34),x=Clamp(pt.X-width*.5f,12,W-width-12);
@@ -150,6 +155,7 @@ namespace Lune.Play
                 for(int i=previousEvent;i<entries.Count;i++)
                 {
                     var e=entries[i];
+                    if(e.fact==Fact.WorldEvent && e.happening!=EventKind.None){specialNews=(region,e);continue;}
                     bool global=e.fact==Fact.Adoption || e.fact==Fact.Crown || e.fact==Fact.Raid || e.fact==Fact.Truce;
                     bool important=e.fact==Fact.Goal || e.fact==Fact.Birth || e.fact==Fact.Change ||
                         e.fact==Fact.Marriage || e.fact==Fact.Loss || e.fact==Fact.Revive || e.fact==Fact.Departure;
@@ -165,18 +171,23 @@ namespace Lune.Play
                 }
                 previousEvents[region]=t.Data.eventCount;
             }
-            if(!MenuVisible && notifyTime<=0 && alerts.Count>0)
+            if(!MenuVisible && specialNews.HasValue)
+            {
+                (noticeTown,notice)=specialNews.Value;specialNews=null;notifyTime=12;
+            }
+            else if(!MenuVisible && notifyTime<=0 && alerts.Count>0)
             {
                 (noticeTown,notice)=alerts.Dequeue();notifyTime=notice==null?0:6;
             }
             if(softer(dt,ref snackTime) && !MenuVisible)
             {
-                float width=Math.Min(W-24,snack.Length*14+50),top=H-(panel?144:76);
+                float width=Math.Min(W-24,snack.Length*14+50),top=H-(panel?144:InTrial?128:76);
                 Rect((W-width)/2,top,width,42,Night,21,.936f);
                 Text(snack,(W-width)/2+10,top,width-20,42,14,Paper,1);
             }
             if(!MenuVisible && softer(dt,ref notifyTime) && notice!=null)
             {
+                if(notice.happening!=EventKind.None){DrawNews(notice);return;}
                 float w=Math.Min(W-32,Math.Max(280,notice.line.Length*14f+52)),x=W-w-18,y=19;
                 bool over=Area(x,y,w,62,Button.NotifyEvent,notice.id);
                 Rect(x,y,w,62,over?Jade:Night,10,.95f);

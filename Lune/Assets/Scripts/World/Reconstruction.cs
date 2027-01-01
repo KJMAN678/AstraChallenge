@@ -52,9 +52,12 @@ namespace Lune
                 Go(p,p.manual?Intent.Manual:Intent.Rest,CastlePlan.Royal.gate);
             return true;
         }
-        public bool Destroy(int building,Person aggressor)
+        public bool Destroy(int building,Person aggressor)=>IsRealm && aggressor!=null && DamageSite(building,aggressor);
+        bool DamageSite(int building,Person aggressor=null)
         {
-            if(!IsRealm || !Available(building) || aggressor==null)return false;
+            if(!Available(building))return false;
+            bool raid=aggressor!=null;
+            var witness=aggressor??PersonAt(Events.anchor)??Hero;
             var interrupted=Data.works.Find(job=>job.site==building && job.loft);
             if(interrupted!=null)
             {
@@ -67,7 +70,8 @@ namespace Lune
             Data.works.Add(damage);
             var shop=Shop(building);
             if(shop!=null)shop.closed=true;
-            var entry=Note(Fact.Building,aggressor,$"{house.name}が襲撃で崩れ落ちた。",shop==null?null:PersonAt(shop.owner));
+            string reason=raid?"襲撃":EventNames[(int)Here];
+            var entry=Note(Fact.Building,witness,$"{BuildingName(building)}が{reason}で崩れ落ちた。",shop==null?null:PersonAt(shop.owner));
             entry.place=house.Door;
             foreach(var wallet in Data.purses)
             {
@@ -85,7 +89,7 @@ namespace Lune
                     resident.home=wallet.house<0?Town.Training:Town.At(Place.Inn);
                     if(!resident.Alive)continue;
                     resident.feeling=Feeling.Afraid;resident.moodUntil=Now+DayTicks;
-                    resident.Remember(aggressor.id,MemoryKind.Invaded,entry.id,Now);
+                    if(raid)resident.Remember(aggressor.id,MemoryKind.Invaded,entry.id,Now);
                     resident.Think("家族はどこにいる？",Now);
                 }
             }
@@ -103,7 +107,8 @@ namespace Lune
             if(!Data.abandoned && (Data.destroyed-Data.rebuilt>=6 || Destroyed((int)Place.Castle)&&Destroyed(0)&&Destroyed(3)))
             {
                 Data.abandoned=true;Data.collapses++;
-                var fallen=Note(Fact.Raid,aggressor,"リュネの町は陥落し、生き残った人々が避難した。");
+                var fallen=raid?Note(Fact.Raid,witness,"リュネの町は陥落し、生き残った人々が避難した。"):
+                    Note(Fact.Outcome,witness,$"{RegionName}は{reason}で壊滅した。生き残った住人が避難を始めた。");
                 fallen.place=Town.At(Place.Castle);
                 foreach(var p in Data.people)
                 {
@@ -171,7 +176,7 @@ namespace Lune
             if(Data.abandoned && !Destroyed((int)Place.Castle) && !Destroyed(0) && !Destroyed(3) && Data.destroyed-Data.rebuilt<=1)
             {
                 Data.abandoned=false;Data.resettlements++;
-                item=Note(Fact.Building,builder,"リュネに再び人が集まり、町が復興した。");item.place=Town.Fountain;
+                item=Note(Fact.Building,builder,(IsRealm?"リュネ":RegionName)+"に再び人が集まり、町が復興した。");item.place=Town.Fountain;
             }
             return true;
         }
@@ -236,7 +241,7 @@ namespace Lune
                 foreach(var other in Data.people)
                 {
                     if(other.army || !other.CanWork ||other.party>=0 ||other.battle>=0||other.manual ||other.rescuing>=0||
-                       other.repairing>=0||other.defending>=0||other.onDuty || other.tired>=.82f||other.hunger>=.72f)continue;
+                       other.repairing>=0||other.defending>=0||other.nursing!=0||other.act==Intent.Shelter||other.onDuty || other.tired>=.82f||other.hunger>=.72f)continue;
                     if(other.job!=Profession.Smith && Now-site.earliest<90*Hz)continue;
                     if(other.job!=Profession.Smith && other.job!=Profession.Guard && Now-site.earliest<DayTicks/2)continue;
                     if(builder==null||other.forging>builder.forging)builder=other;

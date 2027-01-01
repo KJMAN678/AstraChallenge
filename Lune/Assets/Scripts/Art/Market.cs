@@ -6,6 +6,8 @@ namespace Lune.Art
 {
     public sealed partial class Village
     {
+        Piece swordSign;
+        V signCentre;
         void Market()
         {
             awning=Add("Striped awning");var g=awning.mesh;
@@ -74,13 +76,16 @@ namespace Lune.Art
             Lantern(g,p+P(-1.315f,1.697f,-.505f),1.06f);
             g.Box(p+P(-1.315f,1.783f,-.505f),.204f,.208f,.2f,0xffd785);
             // Hanging sword sign visible from either side of the road.
-            V a0=p+P(1.77f,1.664f,-.018f);
+            swordSign=Add("Weapon shop sign");
+            g=swordSign.mesh;
+            V a0=signCentre=p+P(1.77f,1.664f,-.018f);
             g.Box(a0+P(-.203f,.55f,0),1.05f,.077f,.077f,Oak);
             foreach(int s in new[]{-1,1})g.Box(a0+P(s*.153f,.36f,0),.015f,.336f,.018f,Metal);
             g.Pole(a0-Z(.061f),a0+Z(.051f),.368f,.368f,Gold,10);
             g.Pole(a0-Z(.082f),a0+Z(.075f),.318f,.318f,0x213e46,10);
             g.Box(a0-Z(.083f),.041f,.455f,.044f,Ivory,0,0,36);
             g.Box(a0+P(.08f,-.11f,-.11f),.25f,.029f,.039f,Gold,0,0,36);
+            g=awning.mesh;
             Barrel(g,p+P(-1.7f,.023f,-.28f),.86f);
             Barrel(g,p+P(-1.84f,.023f,.586f),1.05f);
             Crate(g,p+P(1.36f,.022f,1.245f),.69f);

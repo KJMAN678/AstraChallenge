@@ -38,14 +38,14 @@ namespace Lune
                     if(p.dream==Dream.Protect&&p.job==Profession.Guard)work+=.08f;
                     Try(Intent.Work,work,reserve?"家計の余裕が少ない":"本職");
                 }
-                bool adventurer=p.job==Profession.Warrior || p.job==Profession.Guard;
+                bool adventurer=p.job==Profession.Warrior || p.job==Profession.Guard || p.Champion;
                 if(Now>=p.nextSupply && adventurer && !p.hasSword && Wallet(p).gold>=40 &&
                    FindShop(p,TradeGood.Sword)!=null)
                     Try(Intent.SeekSword,.57f+p.courage*.13f+(p.dream==Dream.Adventure?.17f:0),"武器をそろえる");
                 if(p.hasSword && !p.equipped && adventurer)Try(Intent.Fit,.81f,"装備");
                 if(!p.army && Now>=p.nextTrip && ((p.dream==Dream.Adventure && p.equipped && p.job==Profession.Warrior) ||
                     (p.dream==Dream.DefeatKing && IsRealm && (p.job!=Profession.Warrior || p.equipped))))
-                    Try(Intent.Explore,.42f+p.courage*.36f+(p.food>0?.08f:0),"旅の夢");
+                    Try(Intent.Explore,(p.Champion?.66f:.42f)+p.courage*.36f+(p.food>0?.08f:0),"旅の夢");
             }
             if(p.dream==Dream.Roam)Try(Intent.Play,.35f,"森の散策");
             return best;
@@ -269,7 +269,8 @@ namespace Lune
                 case Intent.Mess:EatAtTable(p);return;
                 case Intent.Shop:
                     if(!Trading(Shop(p.targetPlace))){HandleShop(p);return;}
-                    SetAct(p,Intent.Shop,1.85f);p.FaceFromStop(AtShop(p.targetPlace));return;
+                    SetAct(p,Intent.Shop,1.85f);p.FaceFromStop(AtShop(p.targetPlace));
+                    Discuss(p,PersonAt(Shop(p.targetPlace).owner),Wares(p.shopping),p.next-Now,Topic.Coins);return;
                 case Intent.Eat:
                     if(p.targetPlace==0)
                     {
@@ -295,7 +296,13 @@ namespace Lune
                         other.lonely*=.64f;
                     }
                     else p.companion=-1;
-                    SetAct(p,plan,Random(8,18));return;
+                    SetAct(p,plan,Random(8,18));
+                    if(p.companion>=0)
+                    {
+                        bool romantic=p.dialogue.start==Now && p.dialogue.subject==Topic.Heart;
+                        Discuss(p,other,romantic?Topic.Heart:SmallTalk(p,other,plan==Intent.Affection),p.next-Now);
+                    }
+                    return;
                 case Intent.Read:p.Face(p.pos+new Spot(-.46f,-1));SetAct(p,Intent.Read,Random(22,40));return;
                 case Intent.Play:case Intent.Rest:
                     p.FaceFromStop(Town.Fountain);
@@ -394,6 +401,8 @@ namespace Lune
                 }
                 if((Now+p.id)%Hz==0)
                 {
+                    if(p.legend==LegendOrigin.Birth && p.Adult && p.awakenedAt==0 && !p.Champion &&
+                       !p.Sick && p.nursing==0 && p.rescuing<0 && p.defending<0)Awaken(p);
                     Drift(p);
                     if(p.moodUntil>0 && Now>=p.moodUntil)p.feeling=Feeling.Calm;
                 }

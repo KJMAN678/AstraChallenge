@@ -8,6 +8,7 @@ namespace Lune.Play
             if(p==null || p.act!=Intent.Battle || !p.CanFight)return;
             float w=566,x=(W-w)/2f,y=H-96;
             if(panel && edge==1)y-=96;
+            if(InTrial && !panel)y-=58;
             Card(x,y,w,70);
             Text(p.name,x+20,y+10,128,29,17,Gold,0,1);
             Text("HP   "+p.hp+" / "+p.maxHP,x+20,y+36,125,25,14,Pale);

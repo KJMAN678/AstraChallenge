@@ -30,11 +30,6 @@ namespace Lune
             return beds+new Spot(-1.53f+slot%4*1.02f,slot%8<4?1.25f:-1.25f);
         }
         public Spot FamilyBed(int slot)=>quarters+new Spot(-1.68f+(slot%4)*1.11f,.89f);
-        public bool CutAway(Spot focus,float height)
-        {
-            return height<=18.3f && focus.x>=bounds.x0-1.75f && focus.x<=bounds.x1+1.75f &&
-                focus.z>=gate.z-2.3f && focus.z<=bounds.z1+1.3f;
-        }
         public bool RoofOver(Spot pos)
         {
             if(!dark)return pos.z>=22.08f || Math.Abs(pos.x-gate.x)>3.06f;

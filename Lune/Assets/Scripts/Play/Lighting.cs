@@ -43,8 +43,10 @@ namespace Lune.Play
             for(int i=0;i<Town.Houses.Length;i++)
             {
                 if(!World.Available(i))continue;
-                var h=Town.Houses[i];Offer(P(h.Door,1.59f)+X(-.81f));
-                if(look.HasValue && h.Bounds.Contains(look.Value))Offer(P(h.x+.71f,1.41f,h.z+h.depth/2-.45f));
+                var h=Town.Houses[i];
+                if(RoofsVisible)Offer(P(h.Door,1.59f)+X(-.81f));
+                else if(i!=(int)Place.Toilet && (!World.IsRealm || i!=(int)Place.Castle))
+                    Offer(P(h.x+h.width*.5f-.316f,.87f,h.z+h.depth*.5f-.08f));
             }
         }
     }

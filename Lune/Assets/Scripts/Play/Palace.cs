@@ -63,6 +63,15 @@ namespace Lune.Play
         {
             var area=which==1 || which==16?CastlePlan.Royal:CastlePlan.Black;
             follow=-1;
+            if(RoofsVisible)
+            {
+                // Frame the facade on arrival. Zooming and toggling the roof
+                // afterwards never recenter the camera or change its distance.
+                Camera.focus=P(area.centre,4.32f);
+                Camera.height=area.dark?24.65f:22.69f;
+                Message("O キーで屋根を隠すと、城内を見られます");
+                return;
+            }
             if(which==17)
             {
                 Camera.focus=P(CastlePlan.Nest+new Spot(.50f,.82f),.82f);
@@ -86,6 +95,7 @@ namespace Lune.Play
             string hint=World.Data.controlled==(dark?World.Data.army.ruler:World.Court.king) && World.Data.controlled>=0?
                 "「軍議卓へ」を押し、地図の載った卓をクリックすると部隊を指揮できます。":
                 subject+"を右クリックして憑依し、軍議卓をクリックすると部隊を指揮できます。";
+            if(RoofsVisible)hint="O キーで屋根を隠すと、"+subject+"への憑依や軍議卓の操作ができます。";
             if(dark && World.Ruler==null)hint="魔王の座を争う決闘が終わると、新しい魔王に憑依できます。";
             if(!dark && World.Interregnum)hint=World.Regency?"蘇生の期限までは代行者が政務を担います。":
                 "成人した継承候補が現れるまで、合議で守備と食料の配分を決めます。";

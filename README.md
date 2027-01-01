@@ -2,35 +2,50 @@
 
 戦士レオンが武具店で剣を買い、旧友ミラを誘って石橋を渡ります。二人を追って森へ進むか、町に残って店主の一日を眺めるか。好きな住人に夢を託したり、魔王に憑依して軍を指揮したりできる、Apple Silicon Mac 向けの箱庭RPGです。
 
-**Unity 版 0.10.3** ・ [遊び始める](#遊び始める) ・ [物語の選び方](#物語の選び方) ・ [操作早見表](#操作早見表) ・ [保存と再開](#保存と再開) ・ [シミュレーション仕様](docs/SimSpec.md) ・ [開発と検証](#開発と検証)
+[![Mac版をダウンロード（Apple Silicon用ZIP）](docs/images/Download-Mac.svg)](https://github.com/KJMAN678/AstraChallenge/releases/latest/download/Lune-AppleSilicon.zip)
 
-![リュネ城、鐘の広場と街並み、川を渡る石橋、黒曜城を収めたゲーム内の全景](Evidence/Courts/Overview.png)
+**Metal 版** ・ Apple Silicon / macOS 14 以上 ・ [公開済みのバージョン](https://github.com/KJMAN678/AstraChallenge/releases)
 
-**0.10.3 の新機能**　全17話で、リュネ城と街、黒曜城を一画面に収められます。ホイールで一番遠くまで引くか、**M → 全景を見る** を選んでください。全景で保存した世界を別の画面比率で開いても、カメラが自動で調整されます。
+通常のプレイはオフラインで動きます。Unity と .NET の追加インストールは不要です。
+
+[ビルドと配布](docs/MacRelease.md) ・ [遊び始める](#遊び始める) ・ [物語の選び方](#物語の選び方) ・ [世界の異変](#世界の異変) ・ [操作早見表](#操作早見表) ・ [保存と再開](#保存と再開) ・ [シミュレーション仕様](docs/SimSpec.md) ・ [開発と検証](#開発と検証)
+
+![リュネ城、鐘の広場、石橋、月白の地下回廊と黒曜城を収めたゲーム内の全景](Evidence/Exploration/World.png)
+
+**町と城の屋根**　**O キー** または画面端の **屋根** ボタンで、町・王城・魔王城の屋根と手前の壁をまとめて切り替えられます。初回は屋根を表示します。屋根を隠すと、通りの向こうや宿の食卓、家族の寝床まで見渡せます。[同じ時刻の画面を見比べる](Evidence/Roofs/README.md)
+
+**世界の異変**　全17話の世界に、地震、嵐、第三国の侵攻、疫病、伝説の勇者、赤い月が訪れます。**E** を押すと、いつもの物語をそのままに、[13通りの異変を試す](Evidence/WorldEvents/README.md)ことができます。
+
+**会話と冒険**　レオンの頭上に剣、店主リラの頭上に金貨。住人を選択しなくても、絵だけの吹き出しで会話を追えます。**N → 06 月白の地下回廊** で **F** を押すと、レオンが魔法使いのミラを誘い、地下書庫から吊り橋を渡って宝物庫を目指す様子を追跡できます。[会話と地下探索の見どころ](Evidence/Exploration/README.md)
+
+| 武具店の会話 | 地下回廊の全景 | 守り狼の奥の宝箱 |
+| --- | --- | --- |
+| ![剣を選ぶレオン](Evidence/Exploration/Conversation.png) | ![行きは吊り橋、帰りは石橋](Evidence/Exploration/MoonHalls.png) | ![金貨と宝箱の吹き出し](Evidence/Exploration/Treasure.png) |
 
 ## 遊び始める
 
-### Mac 用のアプリがある場合
+### ダウンロードして遊ぶ
 
-Finder で `Builds/Lune.app` を開きます。アプリの ZIP を受け取った場合は、`Lune-AppleSilicon.zip` を展開してから開いてください。通常のプレイはオフラインで動き、Unity Hub、Editor、ローカルAIの起動は不要です。
+1. ページ上部のボタン、または [GitHub Releases](https://github.com/KJMAN678/AstraChallenge/releases) の **Assets** から **Lune-AppleSilicon.zip** を入手します。
+2. ZIP をダブルクリックして展開し、`Lune.app` を「アプリケーション」などに移して開きます。
+3. 初回は Metal 版専用の新しい世界が始まります。Unity 版で遊んだ記録はそのまま残ります。
+
+### ソースからビルドする
+
+Apple Silicon 搭載の Mac に Command Line Tools for Xcode と .NET 10 SDK を用意し、リポジトリのルートで実行します。初回の依存パッケージの取得にはインターネット接続が必要です。
 
 ```sh
+./Tools/build-mac.sh
 open Builds/Lune.app
 ```
 
-### リポジトリから始める場合
-
-ビルド済みアプリ、ZIP、動画は Git 管理外です。ソースから遊ぶには次の手順を使います。Unity プロジェクトの ZIP を受け取った場合も、展開してから同じ手順で開けます。
-
-1. Unity Hub から [Lune](Lune) フォルダをプロジェクトとして追加し、[指定バージョン](Lune/ProjectSettings/ProjectVersion.txt)の **Unity 6000.3.31f1** で開きます。
-2. [Assets/Scenes/Lune.unity](Lune/Assets/Scenes/Lune.unity) を開き、**▶ Play** を押します。町や人物は再生時にコードで生成されます。Game ビューをクリックするとキー操作ができます。
-3. Mac アプリを作るときは再生を止め、**Lune → Build macOS** を選びます。出力先はリポジトリ直下の `Builds/Lune.app` です。[コマンドでのビルドと検証](#開発と検証)もできます。
+共通テスト、Metal 描画、音声、署名、起動の検証が済むと、`Builds/Lune.app` が更新されます。遊んでいる間は開いているアプリを維持し、別の場所に新版を作成します。[ビルドと配布の手順](docs/MacRelease.md)
 
 ### 最初の3分
 
 1. 初回は「01 鐘の広場」が始まります。**F** でレオンを追うと、約7秒で80Gの鉄の剣を買い、装備してミラを誘います。**J** で売買や旅立ちの記録を読めます。
 2. ホイールで引いて、二人が渡る石橋と両城の位置を見比べてください。追跡したまま寄ると同じ人物に戻ります。**M → 全景を見る** なら追跡を終えてすぐに全体へ移動します。
-3. **M → 王城** または **魔王城** を選ぶと、屋根と手前の壁が消えて中庭や部屋を眺められます。**C** で広場に戻ります。地方の町からは **M → 王都の全景** で両城のある王都へ移れます。
+3. **O** で屋根を隠してから **M → 王城** または **魔王城** を選ぶと、中庭や部屋を眺められます。もう一度 **O** を押すと外観に戻ります。**C** で広場に戻ります。地方の町からは **M → 王都の全景** で両城のある王都へ移れます。
 4. 気になる相手を右クリックすると、追跡、夢を託す、憑依、人生記録、お気に入りを選べます。新しい物語は **N** から。残したい世界は切替前に **S → 手動セーブに保存** で記録してください。
 
 | [鐘の広場](Evidence/Unity/Plaza.png) | [リュネ城の中庭](Evidence/Courts/Palace.png) | [黒曜城の魔物たち](Evidence/Courts/Fort.png) |
@@ -44,44 +59,63 @@ open Builds/Lune.app
 | 見たいもの | おすすめの物語と操作 |
 | --- | --- |
 | 買い物と暮らし | **01〜04** で店主の外出、予算不足、売り切れを比較。**05 十五人の暮らし** では住人を選び、**I** で仕事と欲求、**G** で[家計](Evidence/Districts/Purse.png)を確認 |
-| 冒険と戦闘 | **06 月白の地下回廊** で **F**。二人が森を抜け、[地下の魔物と戦う](Evidence/Unity/Adventure.png)ところまで追えます |
+| 冒険と戦闘 | **06 月白の地下回廊** で **F**。森と遺跡を抜け、[地下書庫](Evidence/Exploration/Books.png)から宝物庫、水晶の洞窟を巡って帰還。**M → 地下回廊** で全体、**M → 宝物庫** で宝箱の近くへ |
 | 進軍と魔王交代 | **07 リュネ王国** で王国と魔王軍の判断を比較。**08 黒曜の継承戦** で **K** を開き、次の魔王を決める[決闘](Evidence/Unity/Crown.png)を観察 |
 | 地方と交易 | **09 王都と五つの町** は400体、**10 星渡りの大陸** は1,200体で開始。**B** で[広域図](Evidence/Unity/Atlas.png)を開き、港町ベルナや「交易の記録」へ |
 | 出生と蘇生 | **11 小さな手** でエルナの **I → 家系図** から[3世代](Evidence/Unity/Tree.png)を確認。**12 教会の灯** でレオンに憑依し、[青い担架](Evidence/Unity/Chapel.png)を選んでアランの蘇生に不足する21Gを援助 |
 | 職業ごとの動き | **13 噴水前の三つの輪** でロッコの[高投げ](Evidence/Motion/HighToss.png)とお辞儀を観察。**14 大剣の稽古** ではレオンが稽古場の大剣で[二打](Evidence/Motion/CrownCut.png)を放ちます |
-| ふたつの城 | **15 王女と軍議卓** で[近衛隊長の報告](Evidence/Courts/Council.png)を聞く王女、**16 黒曜城の初鳴き** で[親に寄り添う幼竜](Evidence/Courts/Nuzzle.png)を見られます |
+| ふたつの城 | 屋根を非表示にしてから物語を開始。**15 王女と軍議卓** で[近衛隊長の報告](Evidence/Courts/Council.png)を聞く王女、**16 黒曜城の初鳴き** で[親に寄り添う幼竜](Evidence/Courts/Nuzzle.png)を見られます |
 | 王位継承 | **17 王家を継ぐ子** で **R**。老王が[ノエルを養子に迎えて](Evidence/Courts/Legacy.png)から、王族と近衛隊長の合議を経てノエルが成人し即位するまで約1分です |
 
 **13・14** の演技や稽古は、ほかの物語でも遊び人や戦士に憑依し、**A → 本職の仕事をする** で頼めます。**M → 稽古場** で[人形と剣架](Evidence/Motion/Yard.png)を見渡せます。
 
 町の変化を見るなら、**X** で10倍速にしてみてください。同じ広場でも[夕暮れ](Evidence/Unity/Evening.png)や[雪の朝](Evidence/Unity/Snow.png)で違った表情を見せます。
 
+## 世界の異変
+
+ふだんの物語では、全地域と6種類を合わせて**平均で年に1回**、どこかで異変が起きます。等速なら約3時間、10倍速なら約18分に1回が目安です。絵付きの知らせが出ても、再生速度と視点は変わりません。知らせの **現地を見る** を押すと、被災した町や旅立つ勇者のもとへ移動します。見逃したときは **J → 年・分野で探す → 異変** で記録をたどれます。広域の年表が開く物語では直接 **異変** を選べます。
+
+| 広場へ避難する住人 | 石橋で公国軍を迎え撃つ兵士 | 赤い月の下の黒曜城 |
+| --- | --- | --- |
+| ![地震の直後](Evidence/WorldEvents/Quake.png) | ![第三国の侵攻](Evidence/WorldEvents/Bridge.png) | ![一晩だけ魔力が高まる](Evidence/WorldEvents/Moon.png) |
+
+### すぐ試すには
+
+1. **E** または **N → 異変を試す** で[試遊画面](Evidence/WorldEvents/Menu.png)を開きます。地震と嵐は規模を、第三国の侵攻は攻め込まれる城を、伝説の勇者は物語の始まり方を選べます。
+2. 画面下で被害や看病の人数、部隊の戦況などを確認できます。**現地を見る** で見どころに戻り、**別の異変** で同じ場面のやり直しや別の試遊ができます。
+3. **元の世界へ** で、中断した時刻・視点・追跡・速度に戻ります。試遊のあいだは元の物語が止まり、試遊の結果は通常の3つのセーブ枠に残りません。試遊中にアプリを終了した場合は元の物語を自動保存します。
+
+[異変ごとの見どころ](Evidence/WorldEvents/README.md) ・ [発生条件と影響](docs/SimSpec.md#世界の異変)
+
 ## 操作早見表
 
-画面端にポインターを約0.25秒置くと操作パネルが現れます。軍議の指示画面を開くと時間が止まります。ほかのメニューをゆっくり読むときは **Space** で一時停止してください。
+画面端にポインターを約0.25秒置くと操作パネルが現れます。軍議の指示画面と異変の選択画面を開くと時間が止まります。ほかのメニューをゆっくり読むときは **Space** で一時停止してください。
 
 | 操作 | できること |
 | --- | --- |
 | 左クリック / 左ドラッグ / ホイール | 選択 / 追跡をやめてカメラを移動 / 拡大・縮小。向きは固定 |
 | 右クリック / Control ＋ クリック | 選んだ人物や魔物の円形メニューを開く |
+| **O**（英字）/ 画面端の **屋根** | [町と両城の屋根と手前の壁](Evidence/Roofs/README.md)を表示・非表示。ひさしや露店の天幕は残る |
 | C / F / P | 広場へ戻る / 選んだ相手を追跡 / 住人名簿を開く |
-| M / B | [周辺図](Evidence/Courts/Atlas.png)から全景や施設へ / 複数の町がある物語で広域図と交易を開く |
+| M / B | [周辺図](Evidence/Exploration/Map.png)から全景や施設へ / 複数の町がある物語で広域図と交易を開く |
 | I / G / J | 人物詳細・職歴・家系図 / 家計簿 / [年表](Evidence/Lands/Almanac.png)と人生記録 |
 | 憑依中の A / 左クリック | 行動メニューを開く / 移動先や会話相手を指定。**A → 買い物に行く** で[在庫と価格](Evidence/Districts/Market.png)を確認 |
 | 戦闘中の憑依 | 「おまかせ」「攻撃優先」「仲間を守る」「逃げる」を選択。継承決闘は観察のみ |
 | R / K / T（王都のみ） | [王家と継承候補](Evidence/Courts/RoyalFamily.png) / [魔王軍](Evidence/Courts/Army.png) / テイマーと相棒の世話・配属 |
 | Space / 1・2・5・X | 一時停止と再開 / 1倍・2倍・5倍・10倍。等速で1日15分、1年12日。10倍速なら1年18分 |
 | V / U / L | 音量・試聴 / 消音と解除 / ローカルAI |
+| E | [異変の試遊](#すぐ試すには)を開く。試遊中はここから元の世界にも戻れる |
 | N / S / H | 新しい物語 / 保存・再開 / 手引き |
 | Esc | 手前のメニューを閉じる。メニューを閉じた状態で押すと憑依を解除 |
 
 ## 城の暮らしと指揮
 
-[周辺図](Evidence/Courts/Atlas.png)から、両城の軍議卓や竜の巣に直接移れます。物語01の開始直後に **M → 魔王城** を選ぶと[赤い玉座のザフィール](Evidence/Courts/DarkThrone.png)、物語17の冒頭には[青い玉座のエドガル](Evidence/Courts/RoyalThrone.png)を見られます。王家では兵士と住人の支持が王位継承に影響します。魔王が倒れると、テイマーの相棒を含む候補が決闘で次の魔王を決めます。
+屋根を隠すと、[周辺図](Evidence/Exploration/Map.png)から両城の軍議卓や竜の巣に直接移れます。物語01の開始直後に **M → 魔王城** を選ぶと[赤い玉座のザフィール](Evidence/Courts/DarkThrone.png)、物語17の冒頭には[青い玉座のエドガル](Evidence/Courts/RoyalThrone.png)を見られます。王家では兵士と住人の支持が王位継承に影響します。魔王が倒れると、テイマーの相棒を含む候補が決闘で次の魔王を決めます。
 
 - **自動攻撃**　王国は **R**、魔王軍は **K** の右上で個別に切り替えます。両陣営とも **01〜06・11・13・14 は初期OFF**、**07〜10・12・15〜17 は初期ON** です。片方だけONにしてもその設定が続きます。ONの陣営は、軍議で兵力や食料を見て出撃を判断します。
+- **第三国からの防衛**　両城の自動攻撃がOFFでも、ノルド公国は独自に進軍します。狙われた側は動ける兵を迎撃に向かわせます。両城の自動攻撃の設定はそのままです。
 - **帰還と停戦**　ONからOFFにすると、その陣営の出撃部隊は手動命令の分も含めて帰還します。交戦中なら決着を待ちます。相手がONなら直後とその後の等速15秒ごとに停戦を判定します。追撃が始まったら[「追撃を見る」](Evidence/Courts/Truce.png)で両部隊を追えます。
-- **自分で指揮する**　国王か魔王に憑依し、**R / K → 軍議卓へ** で卓上の地図をクリックします。[軍議画面](Evidence/Courts/Strategy.png)で隊員、任務、地点、兵糧の割合を指定し、**命令を下す** を押します。OFFのままでも守備、配給、新たな手動命令は使えます。
+- **自分で指揮する**　屋根を隠して国王か魔王に憑依し、**R / K → 軍議卓へ** で卓上の地図をクリックします。[軍議画面](Evidence/Courts/Strategy.png)で隊員、任務、地点、兵糧の割合を指定し、**命令を下す** を押します。OFFのままでも守備、配給、新たな手動命令は使えます。
 
 [両城の遊び方と画面例](Evidence/Courts/README.md) ・ [王位継承と軍議の仕様](docs/SimSpec.md#城と軍議) ・ [停戦と追撃の条件](docs/SimSpec.md#自動攻撃を止めたとき)
 
@@ -89,8 +123,8 @@ open Builds/Lune.app
 
 | 知りたいこと | 参照先 |
 | --- | --- |
-| 種族、能力、性格、8職の条件、夢、記憶 | [キャラクター](docs/SimSpec.md#キャラクター) |
-| 食事、結婚、子育て、遺伝、住宅、家計、商品の価格 | [生活](docs/SimSpec.md#生活) |
+| 種族、能力、性格、基本8職と特別職「勇者」の条件、夢、記憶 | [キャラクター](docs/SimSpec.md#キャラクター) |
+| 会話のアイコン、食事、結婚、子育て、遺伝、住宅、家計、商品の価格 | [生活](docs/SimSpec.md#生活) |
 | 冒険の仲間、戦術、帰還報酬、戦死、教会での蘇生 | [戦闘](docs/SimSpec.md#戦闘) |
 | 城内、街道、ギルド、全景、王都と地方を含む全16町の違い | [エリア](docs/SimSpec.md#エリア) |
 | 曲芸や大剣の動き、混雑時の立ち位置 | [モーション](Evidence/Motion/README.md) ・ [立ち位置の検証](Evidence/Spacing/README.md) |
@@ -107,9 +141,9 @@ open Builds/Lune.app
 | 自動セーブ | 終了時と、時間を進めている間の実時間3分ごと | `last.json.gz` |
 | 場面を切り替える前 | 別の物語を始めるとき、別の記録を読み込むとき | `before-switch.json.gz` |
 
-- Unity の Mac アプリは `~/Library/Application Support/AstraChallenge/Lune/Lune/` に保存し、直前の記録をバックアップに残します。Editor はプロジェクトの会社名と製品名により場所が変わります。同じ場所を使う場合は上書きを避けるため片方ずつ起動してください。
-- 以前のセーブで城の住人が未配置の物語には、初回の読み込み時に両城の住人が加わります。自動攻撃の設定がない場合は物語の初期値を使います。
-- 開発用の Mac プレビューの保存先は `~/Library/Application Support/AstraChallenge/Lune/` です。Unity 版とは別で、記録の自動移行はありません。
+- Metal 版は `~/Library/Application Support/AstraChallenge/LuneMetal/` に保存します。Finder で **⌘⇧G** を押してこのパスを入力すると開けます。
+- `roofs.txt` に屋根の表示、`music.txt` に音量と消音の設定を記録します。全物語と全地域で共通です。古いセーブを開いても最後に選んだ設定を使います。
+- Unity 版の保存先は `~/Library/Application Support/AstraChallenge/Lune/Lune/`、旧プレビュー版は `~/Library/Application Support/AstraChallenge/Lune/` です。自動移行は行いません。
 
 ## 音楽とローカルAI
 
@@ -130,72 +164,96 @@ open Builds/Lune.app
 | 曲芸と大剣の稽古 | `Evidence/Motion` | `Bard.mp4`、`Practice-Yard.mp4` |
 | 噴水前で立ち止まる住人の改善前後 | `Evidence/Spacing` | `Fountain-Compare.mp4` |
 | BGM付きのプレイ映像 | `Evidence/Music` | `Scene-Reel.mp4` |
-| Mac アプリ、Unity プロジェクト、4曲のWAVとMP3 | `Builds` | `Lune-AppleSilicon.zip`、`Lune-Unity-Project.zip`、`Lune-Soundtrack.zip` |
+| 検証済みの Metal 版、4曲のWAVとMP3 | `Builds` | `Lune.app`、`Lune-Soundtrack.zip` |
+| 公開後に再取得した ZIP | `Builds/Releases/v0.13.x` | `Lune-AppleSilicon.zip` |
+| Unity 版のアプリとプロジェクト | `Builds/Unity` | `Lune.app`、`Lune-AppleSilicon.zip`、`Lune-Unity-Project.zip` |
 
 ## 開発と検証
 
-確認環境は Apple M4 Pro、メモリ48 GB、macOS 27.3.1、Unity 6000.3.31f1、.NET SDK 10.0.405 です。下記のコマンドはリポジトリのルートで実行します。.NET のスクリプトは `.toolchain/dotnet`、または `PATH` 上の .NET 10 SDK を使います。Unity を標準の場所以外に入れた場合は、`UNITY_APP` に `Unity.app` の絶対パスを指定してください。
+確認環境は Apple M4 Pro、メモリ48 GB、macOS 27.3.1、.NET SDK 10.0.405 です。スクリプトは `.toolchain/dotnet` または `PATH` 上の .NET 10 SDK を使います。通常の開発は Apple の Command Line Tools と .NET SDK で行えます。
 
 | 目的 | 主なソース |
 | --- | --- |
 | 時間、住人、経済、戦闘、エリア | [World](Lune/Assets/Scripts/World) |
 | 建物、人体、装備のメッシュとモーション | [Art](Lune/Assets/Scripts/Art) |
 | 操作、画面、保存・再開 | [Play](Lune/Assets/Scripts/Play) |
-| Unity の描画と入力、Mac アプリの生成 | [Unity](Lune/Assets/Scripts/Unity) ・ [LuneBuild.cs](Lune/Assets/Editor/LuneBuild.cs) |
+| Metal の描画、AppKit の入力、AVAudioEngine の再生 | [MacPreview](MacPreview) ・ [アプリの作成](Tools/mac_build.py) |
+| 保管用の Unity 版 | [Unity](Lune/Assets/Scripts/Unity) ・ [LuneBuild.cs](Lune/Assets/Editor/LuneBuild.cs) |
 | 自動テスト、ビルド、パッケージ作成 | [Tests](Tests) ・ [Tools](Tools) |
 
 ### テストとビルド
 
 ```sh
-./Tools/test.sh
-./Tools/check-unity.sh
-./Tools/build-unity.sh
-./Tools/test-player.sh runtime
-./Tools/package-unity.sh
+./Tools/build-mac.sh
+./Tools/build-mac.sh --verify Builds/Lune.app
+/usr/bin/python3 -B Tests/test_mac_release.py
 ```
 
-1. **テスト**　`test.sh` は .NET でシミュレーションや描画用データを検証します。`check-unity.sh` はインストール済みの Unity のアセンブリを使い、C# のコンパイルを確認します。
-2. **ビルド**　`build-unity.sh` は保存済みのプロジェクトを `Artifacts` に複製し、Editor の Play モード、Apple Silicon 向けビルド、署名、アプリの動作を確認します。交換前のアプリは作業先に `Previous.app` として残します。アプリが起動中なら、出力された別の保存先を確認してください。
-3. **アプリの検証**　`test-player.sh runtime` は通常のセーブと別の場所で全17話の両城、全景、停戦、買い物、家族、蘇生、保存・復旧などを確認します。ログと画面は `Artifacts/Unity-check.…` に残ります。標準の対象は `Builds/Lune.app` です。別のアプリを使う場合は `LUNE_APP` に絶対パスを指定します。
-4. **パッケージ作成**　`package-unity.sh` は現在のアプリと Unity プロジェクトを別々の ZIP にまとめ、展開後の内容を確認してから `Builds` を更新します。ソース変更後は先にビルドしてください。アプリはローカル用のアドホック署名付きで、配布用の署名と公証は行っていません。
+- [ビルド](Tools/build-mac.sh) はゲームの入力ファイルを比較します。変更がなければ既存アプリの署名を確認して再ビルドを省略します。常に作り直す場合は `--force` を付けます。
+- [Metal 版の検証](MacPreview/MacChecks.cs) では全17話、両城、屋根、異変の試遊、保存と再開、4曲のループと消音を調べます。`--verify` はアプリの同梱ランタイムでこれらを実行し、Metal の画像出力とウィンドウ起動も確認します。
+- [配布処理のテスト](Tests/test_mac_release.py) は一時リポジトリと模擬サービスを使います。GitHub の公開版や Apple の公証履歴には影響しません。
 
-[0.10.3 の検証記録](PROGRESS.md)では .NET の158,304件が通過しています。[全景のテスト](Tests/OverviewChecks.cs)は6種類の画面比率に対応し、Editor と ZIP 展開後の Mac アプリでも全17話のズームを確認しています。
+### GitHub Releases への配布
+
+配布元の Mac でだけ [初回設定](docs/MacRelease.md#配布元のmacの初回設定) を行います。設定後、この Mac から `origin/main` へゲームの変更を push すると、対象コミットを隔離してビルドし、Developer ID 署名、Apple 公証、展開と起動の検証を経て ZIP を公開します。最初のタグは `v0.13.0` です。
+
+```sh
+./Tools/release-mac.sh status
+./Tools/release-mac.sh wait HEAD
+```
+
+文書だけの更新は公開を省略します。失敗しても以前のリリースは残ります。再試行、認証、設定解除については [Mac 版のビルドと配布](docs/MacRelease.md) を参照してください。
+
+[開発記録](PROGRESS.md)には屋根表示、全17話の異変、試遊のセーブ保護、長期試験、Unity での確認結果を載せています。`--events` で[世界の異変](Tests/EventChecks.cs)、`--exploration` で[会話と地下探索](Tests/ExplorationChecks.cs)を個別に確認できます。
 
 <details>
 <summary>機能別の検証と長期試験</summary>
 
 | コマンド | 確認内容 |
 | --- | --- |
+| `./Tools/test.sh --roofs` | [屋根の切り替え](Tests/RoofChecks.cs)、設定の保持、混雑した宿での描画位置と人物の選択 |
 | `./Tools/test.sh --courts` | 両城の移動、継承、軍議、守備、孵化、モーション、マウス操作 |
 | `./Tools/test.sh --truce` | 停戦と追撃、保存・再開 |
 | `./Tools/test.sh --story-raids` | 全17話で初期設定と自動攻撃ONの各1年 |
 | `./Tools/test.sh --court-years 180 91623` | 王家と魔王軍の180年間 |
 | `./Tools/test.sh --spacing 10800` | 物語05・07・10で停止中の住人の間隔を各1年測定 |
 | `./Tools/test.sh --economy 12` | 家計の推移 |
-| `./Tools/test-player.sh music` | BGMの切替、ループ、消音、再生速度 |
-| `./Tools/test-player.sh bench` | 75体、400体、1,200体を固定の時間刻みで比較 |
-| `./Tools/test-player.sh live` | 1,200体を10倍速で実時間185秒進め、3分後の自動セーブを確認 |
-| `./Tools/test-player.sh local` | ローカルの Ollama から返答を1件採用できることを確認 |
+| `Builds/Lune.app/Contents/MacOS/Lune --check music` | AVAudioEngine、4曲のループ、再開、音量と消音 |
+| `Builds/Lune.app/Contents/MacOS/Lune --check output` | 実際のオーディオ出力を消音して再生位置を確認 |
+| `Builds/Lune.app/Contents/MacOS/Lune --scene Continent --bench 180 --rate 10` | 1,200体で始まる物語を10倍速で計測 |
 
-次の例では16町を65年進め、保存・再開して180秒先まで結果を照合します。続く2行で、同じ記録を Mac アプリに読み込んで再現性と実時間での動作を確認します。出力先には毎回新しいフォルダ名を使います。
+16町を65年進め、保存・再開後の180秒分を照合する例です。出力先には毎回新しいフォルダ名を使います。
 
 ```sh
 ./Tools/test.sh --years 65 91623 1200 --checkpoint --output Artifacts/age65
-./Tools/test-player.sh archive Artifacts/age65
-./Tools/test-player.sh live Artifacts/age65
 ```
 
 </details>
 
 <details>
-<summary>開発用の Mac プレビュー</summary>
+<summary>保管している Unity 版</summary>
+
+[Unity プロジェクト](Lune) は Unity 6000.3.31f1 用です。Unity Hub に `Lune` を追加し、[Lune.unity](Lune/Assets/Scenes/Lune.unity) を開いて再生できます。Unity 版専用の作業を行う場合に次のコマンドを使います。
+
+```sh
+./Tools/check-unity.sh
+./Tools/build-unity.sh
+./Tools/test-player.sh runtime
+./Tools/package-unity.sh
+```
+
+Unity の出力先は `Builds/Unity/` です。Editor のメニュー **Lune → Build macOS** でも同じ場所を使います。`UNITY_APP` で Editor の場所、`LUNE_APP` で検証する Unity アプリを変更できます。Unity のアプリとセーブを保管したまま Metal 版を開発できます。
+
+</details>
+
+<details>
+<summary>アプリを組み立てずに描画を確認する</summary>
 
 [MacPreview](MacPreview) は共通の C# コードを Metal と AppKit で表示します。Apple Command Line Tools と .NET 10 SDK を使います。[アイコンの生成](Tools/icon.sh)には [Emblem.mm](Tools/Emblem.mm) を使います。
 
 ```sh
 ./Tools/preview.sh --scene Morning
 ./Tools/preview.sh --scene Morning --camera overview --out "$PWD/Artifacts/overview.png"
-./Tools/package-preview.sh
 ```
 
 </details>

@@ -9,8 +9,8 @@ namespace Lune
         public bool HasFrontier=>Data.scene==Scenario.Expedition || LargeTown;
         public Company Party(Person p)=>p==null||p.party<0||p.party>=Data.companies.Count?null:Data.companies[p.party];
         public Encounter Fight(Person p)=>p==null||p.battle<0||p.battle>=Data.encounters.Count?null:Data.encounters[p.battle];
-        public static bool Adventurer(Person p)=>p!=null && !p.army && p.CanWork && p.CanFight &&
-            (p.job==Profession.Warrior || p.job==Profession.Mage || p.job==Profession.Priest);
+        public static bool Adventurer(Person p)=>p!=null && !p.army && p.nursing==0 && p.CanWork && p.CanFight &&
+            (p.job==Profession.Warrior || p.job==Profession.Mage || p.job==Profession.Priest || p.job==Profession.Hero);
         public Person SpawnBeast(string name,Spot location,int level,bool hostile,Species kind=Species.Monster)
         {
             var b=Create(name,Profession.Tamer,Town.Nearest(location),0,Dream.Roam);
@@ -30,14 +30,14 @@ namespace Lune
             Hero.food=2;Mage.food=2;
             SpawnBeast("燠火",Town.Meadow+new Spot(1.77f,.12f),2,true);
             SpawnBeast("月影",Town.Vault+new Spot(1.79f,.29f),4,true);
-            SpawnBeast("霧尾",Town.Vault+new Spot(1f,-1.16f),2,true);
+            SpawnBeast("霧尾",MoonHalls.Wolf,2,true);
             SpawnBeast("白露",new Spot(19.71f,7.84f),1,false,Species.Wildlife);
             if(Region>0)SeedTownship();
         }
         bool CanChallenge(Person p)=>IsRealm && (AutoAttack(false) && !TrucePending || p.dream==Dream.DefeatKing);
         public Company Gather(Person leader,Mission job)
         {
-            if(leader==null||leader.party>=0||leader.battle>=0||!leader.CanFight)return null;
+            if(leader==null||leader.party>=0||leader.battle>=0||!leader.CanFight || job==Mission.Incursion)return null;
             if(job!=Mission.Raid && !Adventurer(leader))return null;
             if(job==Mission.Castle && !CanChallenge(leader))return null;
             if(job==Mission.Raid && !leader.army)return null;
@@ -115,6 +115,7 @@ namespace Lune
         static readonly Spot[] Formation={new Spot(-.47f,0),new Spot(-1.14f,-.68f),new Spot(-1.16f,.77f),new Spot(-1.94f,.05f)};
         void MoveParty(Company group)
         {
+            if(group.mission==Mission.Incursion){RouteIncursion(group);return;}
             if(group.Pursuing)return; // The target moves, so FollowColumn sets the next leg.
             bool back=group.stage==Journey.Returning;
             bool invading=group.FromFort;
@@ -127,7 +128,8 @@ namespace Lune
                 if(!p.CanFight ||p.manual || p.battle>=0)continue;
                 NoLongerBusy(p);
                 Spot slot=Formation[i];
-                var to=Town.Nearest(goal+new Spot(slot.x*dir,slot.z),3);
+                var to=group.depth!=Descent.Road?MoonHalls.Slot(group.depth,i):
+                    Town.Nearest(goal+new Spot(slot.x*dir,slot.z),3);
                 if(!Town.Walkable(to))to=goal;
                 Go(p,back?Intent.Return:invading?Intent.March:Intent.Explore,to);
                 p.startWalking=Now+4*i;
@@ -163,7 +165,7 @@ namespace Lune
                 p.nextTrip=140*Hz;SetAct(p,Intent.Rest,3);handled=true;return;
             }
             Mission kind=(ExpeditionRisk(p,Mission.Dungeon).score<.533f || p.Level<3)?Mission.Woods:Mission.Dungeon;
-            if(CanChallenge(p) && Ruler!=null && (Now>=Data.army.nextChallenge ||
+            if(CanChallenge(p) && Ruler!=null && (p.Champion || Now>=Data.army.nextChallenge ||
                p.dream==Dream.DefeatKing && Now>=Data.army.nextChallenge-DayTicks*3) &&
                (p.Level>=6 || p.dream==Dream.DefeatKing || p.courage>.76f && Choose(3)==0) &&
                (Day==0 || ExpeditionRisk(p,Mission.Castle).score>=.48f))
@@ -171,12 +173,13 @@ namespace Lune
             var group=Gather(p,kind);
             if(group==null)return;
             Recruit(group,kind==Mission.Castle?4:3);
+            if(p.Champion && kind==Mission.Castle)SeekCompanions(p,group);
             handled=Dispatch(group);
         }
         void JourneyHome(Company c,bool retreat)
         {
             if(c.mission==Mission.Raid && c.alarm)StandDown(c);
-            c.retreat|=retreat;c.stage=Journey.Returning;
+            c.retreat|=retreat;c.stage=Journey.Returning;c.depth=Descent.Road;
             if(c.mission==Mission.Raid)c.waypoint=Math.Min(5,c.waypoint+1);
             else c.waypoint=Math.Max(-1,c.waypoint-1);
             MoveParty(c);
@@ -186,10 +189,11 @@ namespace Lune
         {
             var leader=PersonAt(c.leader);
             c.pursuit=0;
+            c.depth=Descent.Road;
             c.stage=lost?Journey.Lost:Journey.Complete;
             foreach(int id in c.roster)
             {
-                var p=PersonAt(id);p.party=-1;
+                var p=PersonAt(id);p.party=-1;EndPledge(p);
                 p.nextTrip=Now+RandomInt(376,710)*Hz;
                 if(lost || !p.Alive)continue;
                 if(c.mission!=Mission.Raid && !c.retreat)
@@ -212,6 +216,7 @@ namespace Lune
         void WalkCompany(Company c)
         {
             if(c.stage==Journey.Complete||c.stage==Journey.Lost||c.stage==Journey.Assemble||c.stage==Journey.Engage)return;
+            if(c.mission==Mission.Incursion){WalkIncursion(c);return;}
             if(c.Pursuing){FollowColumn(c);return;}
             bool raiding=c.FromFort;
             if(c.stage==Journey.Rest)
@@ -256,7 +261,7 @@ namespace Lune
                 if(raiding?c.waypoint>=5:c.waypoint<0){Disband(c);return;}
                 c.waypoint+=raiding?1:-1;MoveParty(c);return;
             }
-            if(IsRealm && MeetPatrol(c,raiding))return;
+            if(c.depth==Descent.Road && IsRealm && MeetPatrol(c,raiding))return;
             bool handled=false;
             if(raiding)
             {
@@ -275,18 +280,19 @@ namespace Lune
             foreach(var b in Data.people)
             {
                 if(!b.CanFight || b.manual || b.battle>=0 || !b.beast || !b.wild || b.pos.Distance(lead.pos)>3.85f)continue;
+                if(c.depth!=Descent.Road && !Town.Clear(lead.pos,b.pos,PassableSites))continue;
                 opponents.Add(b.id);if(opponents.Count==3)break;
             }
             if(opponents.Count>0)
             {
                 if(BeginEncounter(c.roster.ToArray(),opponents.ToArray())!=null){c.stage=Journey.Engage;return;}
             }
-            if(c.waypoint>=EndPoint(c)){JourneyHome(c,false);return;}
-            c.waypoint++;MoveParty(c);
+            AdvanceDestination(c);
         }
         void ContinueTrip(Company group,bool won,bool fled)
         {
             if(group==null || group.stage!=Journey.Engage)return;
+            if(group.mission==Mission.Incursion){IncursionFight(group,won,fled);return;}
             // Resolve the entire battle before honouring a recall. A chase
             // ends here as well, so it cannot turn into a siege or grant loot.
             if(group.recalled || group.Pursuing)
@@ -310,11 +316,11 @@ namespace Lune
             }
             if(!won&&!fled){Disband(group,true);return;}
             if(won && !fled)group.spoils+=9;
-            if(fled || group.mission==Mission.Raid || group.waypoint>=EndPoint(group))
+            if(fled || group.mission==Mission.Raid)
             {
                 JourneyHome(group,fled);return;
             }
-            group.stage=Journey.Going;group.waypoint++;MoveParty(group);
+            AdvanceDestination(group);
         }
     }
 }

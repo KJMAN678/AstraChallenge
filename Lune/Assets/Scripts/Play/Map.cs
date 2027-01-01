@@ -14,7 +14,17 @@ namespace Lune.Play
             ("鹿鳴きの森",Town.Meadow),("飼育場",Town.Pens),("魔族の家",Town.Den)
         };
         static Spot YardFocus=>Town.Training+new Spot(-.41f,-.84f);
-        const int CapitalPalace=19,CapitalOverview=20;
+        const int CapitalPalace=19,CapitalOverview=20,TreasureRoom=21;
+        void ViewDungeon(float aspect)
+        {
+            Camera.focus=P(32.88f,1.02f,-6.86f);
+            Camera.height=Math.Min(Camera.Limit,Math.Max(23.1f,29.5f/Math.Max(.12f,aspect)));
+        }
+        void ViewTreasure()
+        {
+            Camera.focus=P(MoonHalls.Chest,.84f);
+            Camera.height=7.58f;
+        }
         void ViewYard()
         {
             Camera.focus=P(YardFocus,1.07f);
@@ -22,11 +32,13 @@ namespace Lune.Play
         }
         void Visit(int which)
         {
-            if(which<0 || which>CapitalOverview)return;
-            if(!World.IsRealm && (which==3 || which>=14))VisitRegion(0,false);
+            if(which<0 || which>TreasureRoom)return;
+            if(!World.IsRealm && (which==3 || which>=14 && which!=TreasureRoom))VisitRegion(0,false);
             if(which==CapitalPalace)which=1;
             follow=-1;Close();Select(-1);
             if(which==CapitalOverview){Camera.ShowMap();return;}
+            if(which==2){ViewDungeon(Camera.width/Camera.height);return;}
+            if(which==TreasureRoom){ViewTreasure();return;}
             if(which==11){ViewYard();return;}
             if(World.IsRealm && (which==1 || which==3 || which>=16)){ViewCourt(which);return;}
             if(which>=16)return;
@@ -36,6 +48,7 @@ namespace Lune.Play
         string LocationName(int id)
         {
             if(id==CapitalPalace)return World.IsRealm?"王城":"王都の王城";
+            if(id==TreasureRoom)return "宝物庫";
             if(World.IsRealm)return locations[id].name;
             return id switch{0=>World.SquareName,1=>"領主の館",3=>"王都の魔王城",14=>"王都の飼育場",_=>locations[id].name};
         }
@@ -78,8 +91,21 @@ namespace Lune.Play
                 Rect(left+1,top,bw-2,bh-2,building.style==4?0x67898e:0xb67650,3);
                 Line(left+bw*.5f,top+2,left+bw*.5f,top+bh-4,0xedd0a3,1.2f);
             }
-            Rect(U(28),V(6.4f),w*.134f,h*.212f,0x5d6263,5);
-            Rect(U(29),V(5.3f),w*.109f,h*.156f,0x333e45,2);
+            void Room(float a,float b,float c,float d,int tint)
+                =>Rect(U(a),V(d),U(b)-U(a),V(c)-V(d),tint,2);
+            Room(28,40,MoonHalls.North,6.4f,0x655d72);
+            Room(MoonHalls.West,MoonHalls.East,MoonHalls.South,MoonHalls.North,0x4b435a);
+            Room(MoonHalls.West,MoonHalls.Divide,MoonHalls.Near,MoonHalls.North,0x326775);
+            Room(MoonHalls.Divide,MoonHalls.East,MoonHalls.Near,MoonHalls.North,0x815c49);
+            Room(MoonHalls.West,MoonHalls.East,MoonHalls.Far,MoonHalls.Near,0x27849b);
+            foreach(var wall in MoonHalls.Walls)Room(wall.x0,wall.x1,wall.z0,wall.z1,0x968b92);
+            foreach(float span in new[]{MoonHalls.Stone,MoonHalls.Wood})
+                Room(span-MoonHalls.HalfBridge,span+MoonHalls.HalfBridge,MoonHalls.Far-.5f,MoonHalls.Near+.5f,
+                    span==MoonHalls.Stone?0xacacb6:0xca965f);
+            Path(28.1f,1.45f,40,1.45f,0xdec79c,2.1f);
+            Path(30.1f,1.45f,MoonHalls.Stone,-8.98f,0x95dbe5,1.65f);
+            Path(37.74f,1.45f,MoonHalls.Wood,-8.98f,0xf4cf90,1.65f);
+            DrawTopic(Topic.Treasure,U(MoonHalls.Chest.x),V(MoonHalls.Chest.z),.42f,1);
             Rect(U(44f),V(11),w*.124f,h*.145f,0x33232c,4);
             for(int j=0;j<4;j++)Dot(U(44+(j/2)*10.9f),V(11-(j%2)*6.28f),6,0x96505a);
             if(World.IsRealm)
@@ -114,6 +140,7 @@ namespace Lune.Play
             PlaceName(0,-1,-3.16f);PlaceName(10,-9,-19);PlaceName(12,8,6);
             PlaceName(8,-16,-9);PlaceName(9,-6,-12);PlaceName(13,21,-2.6f);
             PlaceName(2,34,6.2f);PlaceName(3,49,World.IsRealm?25:12.62f);PlaceName(14,46,-6.75f);
+            PlaceName(TreasureRoom,32.7f,-20.45f);
             if(World.Towns.Count>1)Tag("広域図   B",x+w-145,pageY+14,98,35,Button.Provinces,0,true,13);
             Tag(World.IsRealm?"全景を見る":"王都の全景",x+w*.5f-53,y+6,106,30,Button.Visit,CapitalOverview,true,13);
             if(World.IsRealm)

@@ -26,6 +26,7 @@ namespace Lune
                 Data.stalls!=null && Data.companies!=null && Data.encounters!=null && Data.deliberating!=null &&
                 Data.works!=null && Data.army!=null && Data.journal!=null && Data.freight!=null,"町");
             Require(Data.lofts>>BuildingCount==0,"二階の住まい");
+            Require(Data.chestDay>=0 && Data.chestDay<=Day+1 && Data.chestAt>=0 && Data.chestAt<=Now,"宝物庫");
             for(int i=0;i<BuildingCount;i++)if(HasLoft(i))
                 Require(Town.IsHome(i) && i!=(int)Place.Weapon && i!=(int)Place.Mill,"改装した住宅");
             Require(Data.eventCount==Data.journal.Count && Reference(Data.controlled),"年表");
@@ -35,14 +36,18 @@ namespace Lune
                 var e=Data.journal[i];
                 Require(e!=null && e.id==i+1 && e.time>=latest && e.time<=Now && !string.IsNullOrEmpty(e.line) &&
                     (uint)e.who<Count && Reference(e.other) && Reference(e.third) && ValidPoint(e.place) &&
-                    (uint)e.fact<=(uint)Fact.Truce && (e.participants==null || ValidMembers(e.participants)),"出来事");
+                    (uint)e.fact<=(uint)Fact.Outcome && (uint)e.happening<=(uint)EventKind.RedMoon && (e.participants==null || ValidMembers(e.participants)),"出来事");
                 latest=e.time;
             }
             foreach(var p in Data.people)
             {
+                var talk=p.dialogue;
+                Require(talk.subject==Topic.None || (uint)talk.subject<=(uint)Topic.Treasure &&
+                    (uint)talk.other<Count && talk.other!=p.id && talk.start>=0 && talk.start<=Now &&
+                    talk.end>talk.start && talk.end-talk.start<=DayTicks,"会話");
                 Require(!string.IsNullOrWhiteSpace(p.name) && p.thought!=null && ValidPoint(p.pos) && ValidPoint(p.target) &&
                     ValidPoint(p.home) && p.speed>0 && p.speed<100 && (uint)p.feeling<Settings.Moods.Length &&
-                    (uint)p.aspiring<8 && (uint)p.shopping<5 && p.memories!=null && p.ties!=null &&
+                    (uint)p.aspiring<Terms.Jobs.Length && (uint)p.shopping<5 && p.memories!=null && p.ties!=null &&
                     p.age>=0 && p.hp>=0 && p.maxHP>0 && p.manual==(p.id==Data.controlled),"人物");
                 Require(Reference(p.mother) && Reference(p.father) && Reference(p.spouse) && Reference(p.guardian) &&
                     Reference(p.partner) && Reference(p.partnerInLove) && Reference(p.raisedBy) && Reference(p.carrier) &&
@@ -90,6 +95,8 @@ namespace Lune
                 var c=Data.companies[i];
                 Require(c!=null && c.id==i && c.roster!=null && c.roster.Count>0 && c.roster.Count<=4 &&
                     ValidMembers(c.roster) && c.roster.Contains(c.leader) && PlaceId(c.site) &&
+                    (uint)c.mission<=(uint)Mission.Incursion && (c.mission!=Mission.Incursion || c.roster.TrueForAll(id=>PersonAt(id).foreigner)) && (uint)c.depth<=(uint)Descent.Exit && (c.depth==Descent.Road ||
+                        c.mission==Mission.Dungeon && !c.royalOrder && c.waypoint==3) &&
                     (uint)c.pursuit<=Count && (!c.Pursuing || !c.roster.Contains(c.pursuit-1)),"一行");
             }
             for(int i=0;i<Data.encounters.Count;i++)
@@ -101,7 +108,7 @@ namespace Lune
             foreach(var t in Data.deliberating)
             {
                 Require(t!=null && (uint)t.who<Count && Reference(t.subject) && t.options!=null,"転機");
-                foreach(int item in t.options)Require((uint)item<(t.career?8:Terms.Goals.Length),"転機の候補");
+                foreach(int item in t.options)Require((uint)item<(t.career?Terms.Jobs.Length:Terms.Goals.Length),"転機の候補");
             }
             Require(Reference(Data.army.ruler) && Reference(Data.army.predecessor) &&
                 ValidMembers(Data.army.contenders) && ValidMembers(Data.army.winners),"魔王軍");

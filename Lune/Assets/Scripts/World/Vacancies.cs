@@ -7,7 +7,7 @@ namespace Lune
         // When a public service loses its last worker, post a single opening.
         // A volunteer keeps working at the old job until they pass ordinary training.
         static readonly Profession[] Essential={Profession.Guard,Profession.Priest,Profession.Smith,Profession.Merchant};
-        readonly int[] occupations=new int[8];
+        readonly int[] occupations=new int[Terms.Jobs.Length];
         int OpenPosts()
         {
             Array.Clear(occupations,0,occupations.Length);

@@ -95,14 +95,28 @@ static partial class Program
         Check(guard.act==Intent.Patrol && guard.pos.Distance(Town.Exit)<.01f &&
             w.Hero.pos.Distance(Town.Exit)<.01f && w.Hero.Ground.Distance(guard.Ground)>.75f,
             "two simultaneous stops at the bridge exit");
-        Tick(w,1760.65-27.45);
+        // Stage the two conflicts directly. The timing of later jobs changes
+        // with the length of an expedition and the order of encounters.
         var town=w.Towns[5];
         var fighter=town.PersonAt(68);
-        Check(Town.Practising(fighter)==1 && fighter.Ground.Distance(town.Hero.Ground)>.75f,
+        var mark=Town.Mark(1,fighter.Stature);
+        Check(fighter.Stature<.85f && fighter.job==Profession.Warrior,"short warrior at this seed");
+        town.Hero.ClearApproach();town.Hero.pos=mark;town.SetAct(town.Hero,Intent.Rest,20);
+        fighter.ClearApproach();fighter.pos=Town.Nearest(mark+new Spot(.82f,-1.13f));
+        fighter.plan=Intent.Train;fighter.targetPlace=-1;
+        Check(town.Go(fighter,Intent.Travel,mark),"approach the occupied station");
+        Tick(w,4);
+        Check(Town.Practising(fighter)==1 && fighter.Ground.Distance(mark)<.01f &&
+              fighter.Ground.Distance(town.Hero.Ground)>.75f,
             "a short warrior can reach the dummy without sharing another person's stop");
         w=new World(Scenario.Continent,2514);
-        Tick(w,280.75);
-        var cook=w.Towns[8].PersonAt(3);
+        town=w.Towns[8];
+        var cook=town.PersonAt(3);
+        town.Hero.ClearApproach();town.Hero.pos=cook.home;town.SetAct(town.Hero,Intent.Rest,30);
+        town.Wallet(cook).pantry=1;
+        cook.plan=Intent.Cook;cook.targetPlace=4;
+        Check(town.Go(cook,Intent.Travel,cook.home),"cook goes home to an occupied doorway");
+        for(int i=0;i<30*World.Hz && cook.Ground.Distance(cook.target)>cook.speed/World.Hz;i++)w.Step();
         Check(cook.Walking && cook.Ground.Distance(cook.target)>.01f && cook.Ground.Distance(cook.target)<.1f,
             "the last step must not stop early at a shared doorway");
         w.Step();

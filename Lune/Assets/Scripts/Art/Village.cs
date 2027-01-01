@@ -14,6 +14,7 @@ namespace Lune.Art
             Clay=0xbd5c34, Brick=0x95432c, Oxblood=0x922927, Ivory=0xffe6b1, Shadow=0x33292b;
         readonly Seed r;
         public readonly int Region;
+        internal readonly RoomLayout layout=new RoomLayout();
         public bool HasCourts=>Region==0;
         readonly Landmark identity;
         readonly Palette palette;
@@ -38,6 +39,7 @@ namespace Lune.Art
             Foliage();
             Outskirts();
             for(int i=0;i<Town.OriginalBuildings;i++)Room(Town.Houses[i]);
+            SmallBed(cotShape,.656f,JadeWood);DiningSet(tableShape);
             District();
             Weather();
             Frontier();
@@ -46,19 +48,22 @@ namespace Lune.Art
             FurnishDistrict();
             FurnishLofts();
             if(HasCourts)BuildCourts();
+            BuildSqualls();BuildOmens();
         }
 
-        public void Update(World world,float seconds,Lens lens,Spot? tracked,float fraction=0)
+        public void Update(World world,float seconds,Lens lens,Spot? tracked,float fraction=0,bool roofsVisible=true)
         {
             MovePosts(world,fraction);
             AnimateDistrict(seconds);
-            RevealBattles(world,lens,tracked);
+            ClearSightlines(world,lens,tracked,roofsVisible);
             UpdateFrontier(world,lens,tracked,seconds);
             Clouds(world,seconds,lens);
-            awning.visible=!world.Destroyed((int)Place.Weapon);
+            awning.visible=world.Available((int)Place.Weapon);
+            foreach(var booth in booths)booth.counter.visible=world.Available(booth.site);
+            swordSign.visible=awning.visible && (!tracked.HasValue || !Hides(signCentre,.37f,tracked.Value));
             if(rack!=null)rack.visible=awning.visible && world.Data.shop.swords>0;
-            if(bell!=null)bell.visible=!world.Destroyed((int)Place.Tower);
             ShowWork(world,seconds);
+            UpdateOmens(world,fraction);
             if(bell!=null)bell.rotation=Rotation(0,0,Sin(seconds*4.4f)*3);
             for(int i=0;i<glints.Count;i++)
             {
@@ -68,24 +73,18 @@ namespace Lune.Art
             }
             for(int i=0;i<masks.Count;i++)
             {
-                var m=masks[i];
-                m.visible=world.Available(i);rooms[i].visible=false;
-                if(!m.visible)continue;
-                if(ConcealsFight(i)){m.visible=false;continue;}
-                if(!tracked.HasValue)continue;
-                Spot t=tracked.Value;var h=Town.Houses[i];
-                V f=Lens.Forward;
-                // Project from the ankle towards the camera, testing against the building's footprint.
-                var ray=t-new Spot(f.X,f.Z)*((h.wall+2.7f)/(-f.Y));
-                var broader=new Footprint(h.Bounds.x0-.44f,h.Bounds.x1+.44f,h.Bounds.z0-.35f,h.Bounds.z1+.35f);
-                m.visible=t.z<h.Bounds.z0 || !broader.Intersects(t,ray);
-                rooms[i].visible=!m.visible && h.Bounds.Contains(t);
+                bool built=world.Available(i);
+                masks[i].visible=built && roofsVisible;
+                rooms[i].visible=built && !roofsVisible;
             }
             foreach(int site in Town.Homes)if(loftWindows[site]!=null)
                 loftWindows[site].visible=masks[site].visible && world.HasLoft(site);
-            if(forgeEmbers!=null)forgeEmbers.visible=masks[(int)Place.Forge].visible;
+            forgeEmbers.visible=masks[(int)Place.Forge].visible;
+            foreach(var plume in smoke)plume.visible=forgeEmbers.visible;
+            ShowFurniture();
             UpdateLandmarks(world,seconds);
-            if(HasCourts)RevealCourts(world,lens,tracked,fraction);
+            if(HasCourts)RevealCourts(world,roofsVisible,fraction);
+            if(bell!=null)bell.visible=masks[(int)Place.Tower].visible;
         }
         void ShadowRing(V p,float x,float z)
         {

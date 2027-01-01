@@ -5,7 +5,7 @@ namespace Lune
 {
     public sealed partial class World
     {
-        public bool CanEnlist(Person p)=>IsRealm && p!=null && p.CanFight && !p.army && !p.wild && p!=King &&
+        public bool CanEnlist(Person p)=>IsRealm && p!=null && p.CanFight && !p.Sick && !p.Champion && !p.foreigner && !p.army && !p.wild && p!=King &&
             p.species!=Species.Wildlife && (p.IsCreature || p.Adult) && p.battle<0 && p.party<0 && p.rescuing<0;
         public bool Enlist(Person p)
         {

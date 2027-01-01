@@ -62,6 +62,9 @@ static partial class Program
         var entry=game.Hud.First(c=>c.text=="稽古場");
         float x=entry.x+entry.w/2,y=entry.y+entry.h/2;
         game.Input(1,x,y,0,0);game.Input(2,x,y,0,0);game.Frame(0,1280,800);
+        Check(game.RoofsVisible && game.Drawables.Single(q=>q.mesh.label==Town.Houses[16].name).visible,
+            "yard visit keeps roofs up");
+        game.Input(5,0,0,0,'o');game.Frame(0,1280,800);
         foreach(int house in new[]{16,21,27})
             Check(!game.Drawables.Single(q=>q.mesh.label==Town.Houses[house].name).visible,"clear sight of practice yard "+house);
         foreach(var part in spares.Concat(posts))

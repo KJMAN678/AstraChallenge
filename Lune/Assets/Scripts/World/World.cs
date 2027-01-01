@@ -26,7 +26,7 @@ namespace Lune
         public int Season=>(Day/3)%4;
         public double Hour=>(Now+Morning*Hz)%DayTicks*24d/DayTicks;
         public string Date=>Terms.Stamp(Now);
-        public int WeatherIndex => Day%12==10?3:((Day+Region)%5==3?2:((Day+Region)%4==1?1:0));
+        public int WeatherIndex => Storming?2:Crimson?0:Day%12==10?3:((Day+Region)%5==3?2:((Day+Region)%4==1?1:0));
         public bool Open=>Trading(Data.shop);
         public Purse Wallet(Person p)=>Data.purses[p.family];
 
@@ -45,6 +45,7 @@ namespace Lune
         {
             Data=new State { scene=scene, region=region, rng=seed==0 ? 1u : (uint)seed };
             districts=new[]{this};
+            if(IsRealm)SeedEvents(Data.rng);
             var a=Create("レオン",Profession.Warrior,Town.Start,scene==Scenario.LowFunds?35:100,Dream.Adventure);
             var b=Create("リラ",Profession.Merchant,scene==Scenario.Errand?Town.Inn:Town.Vendor,160,Dream.Trade);
             var c=Create("ミラ",Profession.Mage,Town.Seat,62,Dream.Read);
@@ -76,9 +77,9 @@ namespace Lune
                 if(p.id!=i || p.family<0 || p.family>=state.purses.Count || p.waypoint<0 || p.waypoint>p.path.Count)
                     throw new ArgumentException("住人記録が不正です");
             }
-            RestoreWorld();ValidateState();populationChanged=true;UpdatePopulation();
+            RestoreWorld();RestoreEvents();ValidateState();populationChanged=true;UpdatePopulation();
             RestoreCourts();
-            foreach(var p in Data.people)Town.RestoreYardPath(p,PassableSites);
+            foreach(var p in Data.people)Town.RestoreOutdoorPath(p,PassableSites);
             ArrangeStops();
             if(Pending>0)CancelRequests(true);
         }
@@ -99,6 +100,7 @@ namespace Lune
         {
             var e=new Entry {id=++Data.eventCount,who=p.id,other=other?.id??-1,time=Now,
                                 fact=fact,line=line,place=p.pos};
+            if(fact==Fact.Outcome)e.happening=Here;
             Data.journal.Add(e);
             return e;
         }
@@ -111,6 +113,11 @@ namespace Lune
         }
         public bool Go(Person p,Intent action,Spot goal,string thought=null)
         {
+            if(p.dialogue.end>Now)
+            {
+                if(p.dialogue.start==Now)p.dialogue=default;
+                else p.dialogue.end=Now;
+            }
             SetAct(p,action,0,thought);
             if(p.MoveTo(goal,PassableSites)){ReserveStop(p);return true;}
             SetAct(p,Intent.Rest,1);return false;
@@ -120,6 +127,11 @@ namespace Lune
         {
             // Always update in geography order. Looking away cannot change an outcome.
             for(int i=0;i<districts.Length;i++)districts[i].StepTown();
+            if(Now%Hz==0)
+            {
+                districts[0].StepEvents();
+                districts[Events.region].UpdatePopulation();
+            }
         }
         void StepTown()
         {
@@ -204,6 +216,7 @@ namespace Lune
                     if(a.act!=stop)
                     {
                         SetAct(a,stop,3,empty?"売り切れか……。":"これじゃ、手が届かないな。");
+                        Discuss(a,b,empty?Topic.Sword:Topic.Coins,3*Hz);
                         Note(empty?Fact.Empty:Fact.Expensive,a,empty?"鉄の剣が売り切れ、レオンは買い物を見送った。":
                             $"レオンの手持ちは{Wallet(a).gold}G。鉄の剣の代金が足りなかった。");
                     }
@@ -213,6 +226,7 @@ namespace Lune
                 if(a.act!=Intent.Pay)
                 {
                     SetAct(a,Intent.Pay,2.15f,"よし、この剣にしよう。");
+                    Discuss(a,b,Topic.Sword,a.next-Now,Topic.Coins);
                     b.Think("旅の無事を祈ってるよ。",Now);return;
                 }
                 if(!Purchase(a))return;
@@ -235,12 +249,14 @@ namespace Lune
                 if(a.act!=Intent.Invite)
                 {
                     SetAct(a,Intent.Invite,2.1f,"ミラ、一緒に出かけないか？");
-                    SetAct(c,Intent.Join,2.1f);return;
+                    SetAct(c,Intent.Join,2.1f);
+                    Discuss(a,c,Topic.Adventure,a.next-Now);return;
                 }
                 a.partner=c.id;c.partner=a.id;
                 Note(Fact.Friend,a,"レオンは旧友のミラを誘い、二人で旅をすることにした。",c);
                 c.Think("ええ。今度は私が案内するわ。",Now);
-                SetAct(a,Intent.Join,1.65f);SetAct(c,Intent.Join,1.65f);return;
+                SetAct(a,Intent.Join,1.65f);SetAct(c,Intent.Join,1.65f);
+                Discuss(c,a,Topic.Adventure,c.next-Now);return;
             }
             if(c.manual)return;
             Data.groupLeft=true;

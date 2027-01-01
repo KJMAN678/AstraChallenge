@@ -222,7 +222,7 @@ namespace Lune.Play
         void StoreIfNeeded(float dt)
         {
             if(autoWrite!=null && autoWrite.IsCompleted)FinishAutoSave();
-            if(Saves==null || clock.Rate==0 || dt==0)return;
+            if(Saves==null || page==Page.Trials || clock.Rate==0 || dt==0)return;
             autoTimer+=dt;
             if(autoTimer>=180 && !AutoSaving)
             {
@@ -264,8 +264,9 @@ namespace Lune.Play
         }
         void ChangeScene(int id)
         {
+            if(InTrial){Show(Page.Trials);return;}
             if(id<0||id>=ScenarioCount)return;
-            if(Saves==null){SetWorld(new World((Scenario)id));return;}
+            if(Saves==null){SetWorld(Lune.World.NewStory((Scenario)id));return;}
             pendingNew=id;pendingLoad=null;Show(Page.Confirm);
         }
         void SaveClick(Button b,int arg)
@@ -286,7 +287,7 @@ namespace Lune.Play
                     Close();
                     if(pendingNew>=0)
                     {
-                        if(Save(Archive.Before,true))SetWorld(new World((Scenario)pendingNew));
+                        if(Save(Archive.Before,true))SetWorld(Lune.World.NewStory((Scenario)pendingNew));
                     }
                     else if(pendingLoad!=null)
                     {

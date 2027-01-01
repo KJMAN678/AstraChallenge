@@ -30,7 +30,7 @@ namespace Lune.Art
                 float x=r.Range(12,52),z=r.Range(-13,14);
                 if(x>41 && z>-2 && (z<13 || HasCourts) || Math.Abs(z-1.45f)<1.34f&&x<41 || x>26&&x<41&&z>-3.5f&&z<7.51f)continue;
                 var loc=P(x,-.057f,z);
-                if(!Town.Walkable(new Spot(x,z)))continue;
+                if(MoonHalls.Inside(new Spot(x,z),.66f) || !Town.Walkable(new Spot(x,z)))continue;
                 Crop(loc,r.Range(.125f,.395f),x>39?0x917553:0x748235);
                 if(r.Next(12)==0)g.Ball(loc,.177f,.087f,.154f,r.Tone(Stone,.19f),6,3);
             }
@@ -46,12 +46,14 @@ namespace Lune.Art
                 float x=r.Range(16.6f,28.2f);
                 float z=j%2==0?r.Range(4.9f,14.1f):r.Range(-13.5f,-4.81f);
                 if(x<21 && z>5.9f&&z<9.5f)continue;
+                if(MoonHalls.Inside(new Spot(x,z),1.51f))continue;
                 float k=r.Range(.64f,1.35f);
                 PineTree(P(x,-.056f,z),k);
             }
             for(int i=0;i<46;i++)
             {
                 var v=P(r.Range(16.98f,28.26f),-.061f,i%2==1?r.Range(3.72f,7.11f):r.Range(-4.2f,-1.37f));
+                if(MoonHalls.Inside(new Spot(v.X,v.Z),.82f))continue;
                 float scale=r.Range(.28f,.81f);
                 if(i%3==0)g.Ball(v,scale*1.27f,.81f*scale,.95f*scale,r.Tone(0x70796a,.18f),7,4);
                 else Bush(v,scale*.49f);
@@ -91,6 +93,7 @@ namespace Lune.Art
                 g.Pole(v+P(.424f,h*.75f,0),v+P(.76f,h+.41f,0),1.257f,.04f,0xe2e8df,6);
             }
             Cloister();
+            DeepHalls();
             Outpost();
         }
         void PineTree(V root,float k)
@@ -116,9 +119,10 @@ namespace Lune.Art
         void UpdateFrontier(World world,Lens lens,Spot? tracked,float seconds)
         {
             Spot t=tracked??new Spot(lens.focus.X,lens.focus.Z);
-            bool near=t.x>26.11f && t.x<41.23f && t.z>-4 && t.z<7.69f;
+            bool near=MoonHalls.Inside(t,1.51f) || t.x>26.11f && t.x<41.23f && t.z>-4 && t.z<7.69f;
             caveRoof.visible=!near;
             caveFront.visible=!near;
+            AnimateTreasure(world,seconds);
             upperGate.visible=!tracked.HasValue || t.x<48.89f || t.z< -7.84f || t.x>56 || t.z>1.97f;
             foreach(var o in scenery)
             {

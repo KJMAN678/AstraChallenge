@@ -167,6 +167,7 @@ namespace Lune
         }
         public void Unload(Stock s)
         {
+            if(Storming)return;
             for(int i=0;i<5;i++)if(s.inbound[i]>0 && s.due[i]<=Now)
             {
                 s.Change((TradeGood)i,s.inbound[i]);Data.imports+=s.inbound[i];s.inbound[i]=0;s.due[i]=0;

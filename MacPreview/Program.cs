@@ -9,7 +9,7 @@ using V=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
 using static Lune.Art.Draw;
 
-static class Preview
+static class MetalPlayer
 {
     [StructLayout(LayoutKind.Sequential)]
     struct Vertex { public V vertex,normal; public uint tint; }
@@ -34,6 +34,16 @@ static class Preview
     static int bench,probe,rate=1,frames,who=-1;
     static int generation=-1;
     static Game game;
+    static MacMusic music;
+    static float uiScale=1;
+    [DllImport("LuneMac")] static extern void scaleHUD(float scale);
+    static string Resources()
+    {
+        var bin=Path.GetDirectoryName(Environment.ProcessPath);
+        if(Path.GetFileName(bin)=="MacOS" && Path.GetFileName(Path.GetDirectoryName(bin))=="Contents")
+            return Path.GetFullPath(Path.Combine(bin,"..","Resources"));
+        return AppContext.BaseDirectory;
+    }
 
     static int Main(string[] args)
     {
@@ -42,19 +52,22 @@ static class Preview
             int index=Array.IndexOf(args,"--"+name);
             return index>=0 && index+1<args.Length?args[index+1]:fallback;
         }
+        string resources=Resources();
+        if(Find("check")!="")return MacChecks.Run(Find("check"),resources);
         string outFile=Find("out");
         shot=outFile.Length>0;
         bench=int.Parse(Find("bench","0"));probe=int.Parse(Find("probe","0"));rate=int.Parse(Find("rate","1"));
         var config=(Scenario)Enum.Parse(typeof(Scenario),Find("scene","Morning"),true);
-        game=new Game(config);
         string home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string saves=Find("saves",Path.Combine(home,"Library","Application Support","AstraChallenge","Lune"));
-        if(!shot && probe==0 && bench==0 && saves!="off")
+        string saves=Find("saves",Path.Combine(home,"Library","Application Support","AstraChallenge","LuneMetal"));
+        bool interactive=!shot && probe==0 && bench==0 && saves!="off";
+        game=new Game(config,interactive?saves:null);
+        if(interactive)
         {
             game.Saves=new Archive(saves);
             if(Find("scene")=="")game.Load(Archive.Auto,true);
         }
-        else if(shot && Find("ui")=="save")game.Saves=new Archive(saves);
+        else if(shot && Find("ui")=="save" && Find("saves")!="" && saves!="off")game.Saves=new Archive(saves);
         if(Find("from")!="")
         {
             // Explicit, read-only load for reproducible long-run captures.
@@ -73,10 +86,13 @@ static class Preview
         who=int.Parse(Find("who","-1"));
         cameraOption=Find("camera");uiOption=Find("ui");
         initialTime=double.Parse(Find("time","0"),System.Globalization.CultureInfo.InvariantCulture);
-        string source=Path.Combine(AppContext.BaseDirectory,"Lune.metal");
-        if(!File.Exists(source))source=Path.GetFullPath("MacPreview/Lune.metal");
+        if(!shot && bench==0 && probe==0)music=new MacMusic(game.Music,resources,interactive?saves:null);
+        else game.Music.Enable();
+        string source=Path.Combine(resources,"Lune.metal");
         int w=int.Parse(Find("width",shot?"1600":"1280")),h=int.Parse(Find("height",shot?"1000":"800"));
-        int status=startLune(source,w,h,outFile,probe,bench,frame,input);
+        int status;
+        try { status=startLune(source,w,h,outFile,probe,bench,frame,input); }
+        finally { music?.Dispose();game.FinishAutoSave(); }
         if(bench>0)Console.WriteLine($"Scene {config}, alive {game.World.Population} in {game.World.Towns.Count} towns, local {game.World.Living.Count}, {rate}x, {frames} total frames, {game.World.Now/(double)World.Hz-initialTime-baselineTime:0.00}s world, on screen {game.OnScreen}, meshes {count}, triangles {triangles:N0}");
         if(game.LocalEnabled)
         {
@@ -89,10 +105,18 @@ static class Preview
 
     static void Input(int kind,float x,float y,float delta,int key)
     {
-        game.Input(kind,x,y,delta,key);
+        if(kind==6)
+        {
+            music?.Dispose();
+            music=null;
+        }
+        game.Input(kind,x/uiScale,y/uiScale,delta,key);
     }
     static void Update(double dt,int w,int h)
     {
+        uiScale=Math.Clamp(Math.Min(w/1250f,h/780f),.1f,2.5f);
+        scaleHUD(uiScale);
+        w=(int)Math.Round(w/uiScale);h=(int)Math.Round(h/uiScale);
         if(first)
         {
             first=false;
@@ -102,6 +126,7 @@ static class Preview
             if(reflect)game.ReflectNow(who<0?0:who);
         }
         game.Frame(dt,w,h);frames++;
+        music?.Apply(dt);
         if(game.generation!=generation){clearShapes();ids.Clear();generation=game.generation;}
         count=0;triangles=0;
         foreach(var obj in game.Drawables)
@@ -132,7 +157,7 @@ static class Preview
         Set(0,cam.focus,0);Set(1,Lens.Right,cam.width);Set(2,Lens.Up,cam.height);
         Set(3,game.Sun,Math.Max(9,cam.width*1.05f));
         Set(4,P(-5.16f,1.78f,1.26f),0);Set(5,P(game.Seconds,game.Daylight,game.Amber),game.Wet);
-        Set(6,P(game.World.Season,game.World.WeatherIndex,0),0);
+        Set(6,P(game.World.Season,game.World.WeatherIndex,game.SkyEffect),0);
         Set(7,game.OcclusionPoint,0);
         for(int i=0;i<8;i++)Set(8+i,game.Lamps[i],0);
         displayShapes(lens,calls,count);

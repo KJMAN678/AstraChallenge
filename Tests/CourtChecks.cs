@@ -566,6 +566,7 @@ static partial class Program
     {
         const int width=1280,height=800;
         var g=new Game(Scenario.Council);
+        g.Input(5,0,0,0,'o');
         g.Frame(0,width,height);
         float min=float.PositiveInfinity,max=float.NegativeInfinity;
         for(int i=0;i<145;i++)
@@ -581,6 +582,7 @@ static partial class Program
         }
         Check(max-min>.12f,"officer indicates a route");
         g=new Game(Scenario.Hatchling);
+        g.Input(5,0,0,0,'o');
         int touched=0;
         for(int i=0;i<166;i++)
         {
@@ -593,6 +595,7 @@ static partial class Program
         }
         Check(touched>=24,"young dragon reaches the mother");
         g=new Game(Scenario.Hatchling);
+        g.Input(5,0,0,0,'o');
         g.StartPreview(11,"hatch","none",width,height);
         g.Frame(0,width,height);
         Check(g.Hud.Exists(t=>t.text=="よく頑張ったね。") && !g.Hud.Exists(t=>t.text=="早く顔が見たいな。"),
@@ -606,6 +609,7 @@ static partial class Program
         foreach(bool dark in new[]{false,true})
         {
             var game=new Game(dark?Scenario.Kingdom:Scenario.Council);
+            game.Input(5,0,0,0,'o');
             var world=game.World;
             var leader=dark?world.Ruler:world.King;
             void DrawUI()=>game.Frame(0,width,height);

@@ -14,9 +14,10 @@ namespace Lune
         public static readonly Spot Den=new Spot(51.5f,-3.65f);
         public static readonly Spot Arena=new Spot(48.23f,.14f);
         public static readonly Spot[] Waystones={new Spot(13.45f,1.45f),Meadow,Arch,Vault,Beyond,Citadel};
-        public static bool Underground(Spot s)=>s.x>=28.3f && s.x<=39.58f && s.z>-3.2f && s.z<7.2f;
+        public static bool Underground(Spot s)=>MoonHalls.Inside(s) || s.x>=28.3f && s.x<=39.58f && s.z>MoonHalls.North && s.z<7.2f;
         public static string Region(Spot p)
         {
+            if(MoonHalls.Inside(p))return MoonHalls.Room(p);
             if(p.x>41)return "黒曜城と北の領地";
             if(Underground(p))return "月白の地下回廊";
             if(p.x>=17.28f)return "鹿鳴きの森";
@@ -35,7 +36,6 @@ namespace Lune
             Wall(24.25f,15.96f,7.83f,6.83f);
             Wall(28.35f,22.4f,25.2f,6.1f);
             Wall(34.01f,6.34f,11.55f,.82f);
-            Wall(34.01f,-2.47f,11.55f,.82f);
             foreach(float x in new[]{28.62f,39.41f})
             {
                 Wall(x,-1.08f,.74f,2.43f);Wall(x,4.79f,.74f,2.85f);
@@ -46,6 +46,13 @@ namespace Lune
             Wall(49.36f,10.6f,10.27f,2.66f);
             Wall(43.55f,7.26f,1.75f,2.82f);Wall(54.97f,7.26f,1.75f,2.82f);
             Wall(51.5f,-6.68f,4.32f,3.1f);
+        }
+        static void DeepPass()
+        {
+            void Block(Footprint f)=>blocks.Add(new Footprint(f.x0-.19f,f.x1+.19f,f.z0-.19f,f.z1+.19f));
+            foreach(var wall in MoonHalls.Walls)Block(wall);
+            foreach(var water in MoonHalls.Channel)Block(water);
+            foreach(var fixture in MoonHalls.Fixtures)Block(fixture);
         }
     }
 }

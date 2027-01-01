@@ -35,8 +35,9 @@ static partial class Program
         Check(!w.Direct(Town.Start) && hero.order==Order.Defend,"combat chooses policies only");
         w.Release();Check(hero.pos.Distance(pos)==0 && hero.hp==hp && w.Fight(hero)==fight,"release without resetting combat");
         var copy=Clone(w);
-        Tick(w,90);Tick(copy,90);
-        Check(w.Data.returns>0 && w.Data.victories>=2 && hero.equipped && w.Wallet(hero).gold>=53 &&hero.pos.x<5,"market, field, vault, return and rewards");
+        Tick(w,115);Tick(copy,115);
+        Check(w.Data.returns>0 && w.Data.victories>=3 && hero.equipped && w.ChestOpen &&
+              w.Wallet(hero).gold>=74 && hero.pos.x<5,"market, field, vault, treasure guardian, return and rewards");
         Check(JsonSerializer.Serialize(w.Data,Json)==JsonSerializer.Serialize(copy.Data,Json),"mid-combat serialization");
         Check(copy.Data.journal.Single(t=>t.fact==Fact.Return).Includes(2),"companion can visit the same adventure record");
         w=new World(Scenario.Expedition);
@@ -72,6 +73,6 @@ static partial class Program
         Check(w.Resurrect(hero,priest) && w.Hero.id==0 && w.Hero.Alive && w.Wallet(hero).gold==30,"same identity after paid rescue");
         Check(!w.Resurrect(hero,priest) && w.Wallet(hero).gold==30,"no second charge");
         w.Die(hero,Cause.Age);Check(!w.CanReturn(hero),"natural death is final");
-        Console.WriteLine("Adventure • real-time party, two skirmishes, possession, return, team loss, physical rescue, deadline and fees passed");
+        Console.WriteLine("Adventure • real-time party, three skirmishes, possession, return, team loss, physical rescue, deadline and fees passed");
     }
 }

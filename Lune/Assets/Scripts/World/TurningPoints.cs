@@ -107,6 +107,7 @@ namespace Lune
             else if(options.Count>0)RequestTraining(p,(Profession)options[0]);
         }
         bool EligiblePath(Person p,Profession job)=>p.Adult && !p.IsCreature && (job!=p.job||p.apprentice) &&
+            (job!=Profession.Hero || p.legend!=LegendOrigin.None && !p.army) &&
             (job!=Profession.Tamer || p.army) && (job!=Profession.Merchant ||
              (!p.army && VacantShop()>=0 && Wallet(p).gold>=Settings.BusinessCapital));
         partial void OfferDecision(Person p,Person other,Fact occasion,ref bool pending)

@@ -8,6 +8,7 @@ namespace Lune.Art
     public sealed partial class Village
     {
         readonly List<Piece> smoke=new List<Piece>();
+        readonly List<(int site,Piece counter)> booths=new List<(int,Piece)>();
         void District()
         {
             var ground=Add("The western lanes").mesh;
@@ -45,7 +46,9 @@ namespace Lune.Art
             }
             void Booth(int idx,int shade,int food)
             {
-                var g=masks[idx].mesh;
+                var counter=Add(Town.Houses[idx].name+"・売り台");
+                booths.Add((idx,counter));
+                var g=counter.mesh;
                 var stall=P(Town.Door(idx))+P(.41f,0,-.494f);
                 for(int j=-2;j<=2;j++)
                 {
@@ -63,11 +66,8 @@ namespace Lune.Art
                         g.Pole(pos+Y(.818f),pos+Y(.857f),.138f,.132f,brass,8);
                     }
                 }
-                foreach(int s in new[]{-1,1})
-                {
-                    g.Box(stall+P(.88f*s,1.31f,0),.082f,2.66f,.08f,Cedar);
-                    g.Box(stall+P(.87f*s,.387f,.18f),.101f,.75f,.092f,Cedar);
-                }
+                foreach(int s in new[]{-1,1})g.Box(stall+P(.87f*s,.387f,.18f),.101f,.75f,.092f,Cedar);
+                foreach(int s in new[]{-1,1})g.Box(stall+P(.88f*s,1.31f,0),.082f,2.66f,.08f,Cedar);
                 for(int k=-3;k<=3;k++)
                 {
                     int color=k%2==0?Ivory:shade;
@@ -128,6 +128,9 @@ namespace Lune.Art
                 var a=oven+P(r.Range(-.31f,.31f),.783f,r.Range(-.482f,-.168f));
                 forgeEmbers.mesh.Pole(a,a+P(.065f,r.Range(.08f,.51f),0),.115f,.002f,j%3==0?0xfe7322:0xffc234,6);
             }
+            var workbench=Add("Blacksmith workbench");
+            booths.Add(((int)Place.Forge,workbench));
+            g=workbench.mesh;
             V anvil=forge+P(-.19f,0,-.61f);
             g.Pole(anvil,anvil+Y(.562f),.309f,.29f,Cedar);
             g.Pole(anvil+Y(.402f),anvil+Y(.476f),.321f,.31f,Dark);

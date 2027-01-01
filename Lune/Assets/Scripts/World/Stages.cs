@@ -22,16 +22,29 @@ namespace Lune
         }
         // Old saves may contain a valid route through a newly solid prop.
         // Leave the exact path and clock of every other traveller intact.
-        internal static void RestoreYardPath(Person p,ulong ruins)
+        internal static void RestoreOutdoorPath(Person p,ulong ruins)
         {
             bool Crosses(Spot a,Spot b)
             {
                 for(int i=yardStart;i<=yardStart+Posts;i++)
                     if(blocks[i].Intersects(a,b))return true;
+                if(Math.Max(a.x,b.x)>=MoonHalls.West-1 && Math.Min(a.z,b.z)<=MoonHalls.North+1)
+                    for(int i=deepStart;i<courtStart;i++)
+                        if(blocks[i].Intersects(a,b))return true;
                 return false;
             }
             bool inside=Crosses(p.pos,p.pos);
-            if(inside)p.pos=Nearest(p.pos,1.8f,ruins);
+            if(inside){p.pos=Nearest(p.pos,4,ruins);p.ClearApproach();}
+            if(p.HasApproach)
+            {
+                var foot=p.foot;
+                if(Crosses(foot,foot)){p.ClearApproach();p.needsStop=true;}
+                for(int i=p.leg;i<p.approach.Count;i++)
+                {
+                    if(Crosses(foot,p.approach[i])){p.ClearApproach();p.needsStop=true;break;}
+                    foot=p.approach[i];
+                }
+            }
             if(p.Reached)
             {
                 if(inside)p.Stay();
@@ -42,7 +55,7 @@ namespace Lune
             {
                 if(inside || Crosses(last,p.path[i]))
                 {
-                    p.MoveTo(Nearest(p.target,1.8f,ruins),ruins);
+                    p.MoveTo(Nearest(p.target,4,ruins),ruins);
                     return;
                 }
                 last=p.path[i];

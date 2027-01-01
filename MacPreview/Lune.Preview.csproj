@@ -9,10 +9,16 @@
     <UseSharedCompilation>false</UseSharedCompilation>
     <NuGetAudit>false</NuGetAudit>
     <AssemblyName>Lune</AssemblyName>
-    <AppHostDotNetSearch>AppRelative;Global</AppHostDotNetSearch>
-    <AppHostRelativeDotNet>../Resources/runtime</AppHostRelativeDotNet>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <DebugType>none</DebugType>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <Content Include="Lune.metal" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../Lune/Assets/Resources/Music/*.ogg" Link="Music/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Lune/Assets/Scripts/World/**/*.cs" LinkBase="World" />
     <Compile Include="../Lune/Assets/Scripts/Art/**/*.cs" LinkBase="Art" />
     <Compile Include="../Lune/Assets/Scripts/Play/**/*.cs" LinkBase="Play" />

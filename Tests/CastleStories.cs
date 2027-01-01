@@ -111,14 +111,19 @@ static partial class Program
             string here=dark?"Obsidian":"Lune", other=dark?"Lune":"Obsidian";
             bool Inside(string site)=>Visible(site+" · chambers") && Visible(site+" · households") &&
                 Visible(site+" · council") && !Visible(site+" · roof and curtain walls");
-            Check(!g.MenuVisible && g.OnScreen>0 && Inside(here) && !Inside(other),
+            Check(!g.MenuVisible && g.OnScreen>0 && Inside(here) && Inside(other),
                 g.World.Data.scene+" open "+here+" with inhabitants");
             g.Input(4,width/2,height/2,-6,0);Frame();
-            Check(Visible(here+" · roof and curtain walls") && !Visible(here+" · chambers"),"replace roof at a distance");
+            Check(Inside(here) && Inside(other),"zoom out keeps both interiors");
+            Key('o');
             g.Input(4,width/2,height/2,6,0);Frame();
-            Check(Inside(here),"reveal rooms again on zoom");
+            Check(Visible(here+" · roof and curtain walls") && !Visible(here+" · chambers") &&
+                !Inside(other),"zoom in keeps both exteriors");
+            Key('o');Check(Inside(here) && Inside(other),"manually reveal both interiors");
         }
         Frame();
+        Check(g.RoofsVisible,"first visit starts outside");
+        Key('o');
         var scenes=Enum.GetValues(typeof(Scenario));
         foreach(Scenario story in scenes)
         {
@@ -150,10 +155,12 @@ static partial class Program
             Check(w.AutoAttack(true)!=on && (on || !w.AutoAttack(false) && !w.TrucePending),"dark switch "+story);
             Tap("軍議卓へ");Check(Visible("Obsidian · council") && g.Camera.height<5,"dark table "+story);
             Key('m');Tap("全景を見る");
+            Check(Visible("Lune · chambers") && Visible("Obsidian · chambers"),"overview keeps interiors in "+story);
+            Key('o');
             Check(g.Camera.Overview && !g.MenuVisible && g.Following<0 &&
                 Visible("Lune · roof and curtain walls") && Visible("Obsidian · roof and curtain walls") &&
                 !Visible("Lune · chambers") && !Visible("Obsidian · chambers"),"both castles from overhead in "+story);
-            Key('m');Tap("竜の巣");
+            Key('o');Key('m');Tap("竜の巣");
             Check(Visible("Amber dragon") && g.Camera.height<5,"mother at the nest in "+story);
             Key('t');Check(g.Hud.Exists(x=>x.text=="相棒の世話"),"keeper "+story);Key((char)27);
             Check(g.World==w && w.Now==0,"unchanged story and time after visiting both courts");

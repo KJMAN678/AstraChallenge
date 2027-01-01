@@ -15,7 +15,10 @@ namespace Lune.Play
         {
             var p=SelectedPerson;if(p==null){Close();return;}
             var pot=World.Wallet(p);
-            Sheet(p.name+"　"+p.JobName,
+            string mark=p.Sick?p.tended?(p.herb?"薬草と看病で療養中":"看病で療養中"):p.herb?"薬草で療養中":"灰の熱":
+                p.foreigner?"ノルド公国軍":p.legend!=LegendOrigin.None?World.Origins[(int)p.legend]:
+                World.Crimson && p.species==Species.Demon?"赤い月　魔力×2":"";
+            Sheet(p.name+"　"+p.JobName+(mark==""?"":"　／　"+mark),
                 $"{p.age}歳　{Terms.Peoples[(int)p.species]}　{p.Traits}　　{Settings.Moods[(int)p.feeling]}",742,586,Mark.Diamond);
             float x=pageX+28,w=pageW-56,y=pageY+97;
             float step=Math.Min(31,(pageH-212)/12);
@@ -51,7 +54,7 @@ namespace Lune.Play
             Line(x,y,x+w,y,Smoke);
             string equipment=Weapon(p,true)+(p.hasArmour?"・胸当て":"");
             string skills="";
-            for(int i=0;i<16;i++)
+            for(int i=0;i<Settings.SkillNames.Length;i++)
                 if(World.CanUse(p,(Skill)i))skills+=(skills.Length==0?"":"・")+Settings.SkillNames[i];
             Text($"装備　{equipment}　　携帯食 {p.food}　　薬草 {p.remedies}",x,y+4,w*.68f,step,14,Paper);
             if(!p.IsCreature)Tag("家計　"+pot.gold+"G　›",x+w*.71f,y+3,w*.29f,step,Button.Accounts,p.id,false,14);
@@ -64,7 +67,7 @@ namespace Lune.Play
             Tag("家系図",x+wide,y,wide-7,40,Button.Family,p.id);
             if(p.Alive)
             {
-                if(p.Adult && !p.IsCreature)Tag("職歴・転職",x+wide*2,y,wide-7,40,Button.JobMenu,p.id);
+                if(p.Adult && !p.IsCreature && !p.foreigner)Tag("職歴・転職",x+wide*2,y,wide-7,40,Button.JobMenu,p.id);
                 Tag("夢を託す",x+wide*3,y,wide-7,40,Button.Give);
                 Tag("追跡",x+wide*4,y,wide,40,Button.Find,p.id,true);
             }
@@ -74,8 +77,9 @@ namespace Lune.Play
             Person p=SelectedPerson;
             if(p==null){Close();return;}
             Sheet(p.name+" の職歴","希望する職業を選ぶと訓練を始めます。条件を満たすまでは今の職業を続けます。",696,581,Mark.Leaf);
-            float x=pageX+25,w=pageW-50,top=pageY+102,h=(pageH-180)/8;
-            for(int i=0;i<8;i++)
+            int jobs=p.legend==LegendOrigin.None?8:Terms.Jobs.Length;
+            float x=pageX+25,w=pageW-50,top=pageY+102,h=(pageH-180)/jobs;
+            for(int i=0;i<jobs;i++)
             {
                 float y=top+i*h;var job=(Profession)i;bool current=p.job==job&&!p.apprentice;
                 Rect(x,y,w,h-4,current?Jade:Night,7,.89f);

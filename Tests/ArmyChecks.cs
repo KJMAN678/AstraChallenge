@@ -38,7 +38,13 @@ static partial class Program
         Tick(w,1);Check(pack.eggs==1,"hatch");
         var baby=w.Data.people.Last(p=>p.origin==Approach.Hatch);
         Send(baby);
-        w=new World(Scenario.Succession);var current=w.Candidates();
+        // The road and throne share a world clock and random stream. In the
+        // opening with the longer dungeon, either finalist can now prevail.
+        w=new World(Scenario.Succession);var candidates=w.Candidates();
+        Tick(w,117);
+        Check(w.Ruler!=null && candidates.Contains(w.Ruler.id) && w.Data.army.crowns==1 && w.Data.army.duels==3 &&
+              candidates.All(i=>w.PersonAt(i).Alive),"default succession settles in three nonlethal duels");
+        w=new World(Scenario.Succession,2514);var current=w.Candidates();
         Check(current.Count==4&&current[0]==20&&current[1]==wolf && w.Ruler==null,"ranked upper four, favourite and underdog");
         int value1=w.Power(w.PersonAt(20)),value2=w.Power(w.PersonAt(wolf));
         Check(value1>value2,"initially second");

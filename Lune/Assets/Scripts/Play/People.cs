@@ -36,23 +36,12 @@ namespace Lune.Play
             foreach(int id in remove)cast.Remove(id);
             inactiveModels=0;generation++;
         }
-        // A cutaway represents the room in use by the person we are following.
-        // Hide other apartments, private facilities and sleepers in different beds.
         bool VisibleInside(Person p)
         {
-            if(p.inside<0)
-            {
-                if(!World.IsRealm || p.Ground.z<9 || Camera.height<=18.3f && look.HasValue && look.Value.Distance(p.Ground)<.1f)return true;
-                var area=Town.CourtAt(p.Ground,World.PassableSites);
-                return area==null || !area.RoofOver(p.Ground) ||
-                    area.CutAway(new Spot(Camera.focus.X,Camera.focus.Z),Camera.height) ||
-                    look.HasValue && area.CutAway(look.Value,Camera.height);
-            }
-            var host=Get(follow);
-            if(host==p)return true;
-            if(host==null || host.inside!=p.inside || host.family!=p.family)return false;
-            if(host.act==Intent.Toilet || host.act==Intent.Bath || p.act==Intent.Toilet || p.act==Intent.Bath)return false;
-            return Indoors.At(p).Distance(Indoors.At(host))>.82f;
+            if(p.inside>=0)return !RoofsVisible && World.Available(p.inside);
+            if(!RoofsVisible || !World.IsRealm || p.Ground.z<9)return true;
+            var area=Town.CourtAt(p.Ground,World.PassableSites);
+            return area==null || !area.RoofOver(p.Ground);
         }
         partial void Animate(float dt)
         {
@@ -86,10 +75,22 @@ namespace Lune.Play
                     body=new Body{model=patient?(Actor)new RescueCart(p):
                         !p.IsCreature || p.form==BeastKind.Hearth?new Walker(p,ruler,p==World.Captain):
                         p.form==BeastKind.Dragon || p.form==BeastKind.Wing?new SkyBeast(p,ruler):new Beast(p,ruler),type=key};
+                    body.model.layout=town.layout;
                     cast[p.id]=body;Drawables.AddRange(body.model.pieces);
                 }
                 if(!body.seen)foreach(var part in body.model.pieces)part.visible=true;
                 body.model.Pose(World,!body.seen||dt<=0?2:dt*clock.Rate,(float)clock.Remainder);
+                float scale=town.layout.Scale(p);
+                if(scale<1)
+                {
+                    V root=town.layout.Root(p);
+                    foreach(var part in body.model.pieces)
+                    {
+                        if(!part.visible)continue;
+                        part.position=V.Lerp(root,part.position,scale);
+                        part.scale*=scale;
+                    }
+                }
                 body.seen=true;
                 if(v.X>=0 && v.X<=1 && v.Y>=0 && v.Y<=1)OnScreen++;
             }

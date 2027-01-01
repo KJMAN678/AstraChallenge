@@ -134,7 +134,27 @@ Shader "Lune/Painted Stone"
                 }
                 // The vault receives torchlight and blue reflected light from the mineral seams.
                 bool vault=w.x>28.12 && w.x<40.04 && w.z>-2.62 && w.z<6.74 && w.y<4.12;
-                if(vault || material==14) {
+                bool deep=w.x>23.1 && w.x<41.9 && w.z>-22.81 && w.z<=-2.47 && w.y<4.12;
+                if(deep) {
+                    // The spring lights the west bank. Two lamps frame the treasure.
+                    bool south=w.z<-12.5;
+                    float3 key=w-(south?float3(30.98,2.08,-16.18):float3(35.8,1.32,-6.4));
+                    float3 fill=w-(south?float3(35.02,2.08,-16.18):float3(40.62,1.3,-9.18));
+                    float3 low=w-float3(25.2,.71,-5.82);
+                    float3 seam=w-float3(32.1,1.02,-8.02);
+                    float stream=saturate(1-abs(w.z+12.5)*.224);
+                    float blue=1/(.59+dot(low,low)*.182)+1/(.65+dot(seam,seam)*.31)+stream*.37;
+                    float gold=1/(.54+dot(key,key)*.245)+1/(.54+dot(fill,fill)*.245);
+                    gold*=1+.058*sin(7.02*t+w.x);
+                    float3 dark=float3(.229,.252,.41)+float3(.16,.153,.171)*a;
+                    // Keep the candlelit parchment and polished metal below white.
+                    float3 warmth=float3(.62,.367,.158)*gold;
+                    float3 ice=float3(.05,.38,.596)*blue;
+                    float3 lamps=(warmth+ice)*(.61+.39*a);
+                    color=color*.19+base*(dark+lamps/(1+lamps*.69));
+                    if(material==1)color+=float3(.012,.089,.134)*(.67+.17*sin(w.z*17+w.x*7+t*1.4));
+                }
+                else if(vault || material==14) {
                     float3 key=w-float3(31.68,1.82,5.11);
                     float3 fill=w-float3(36.36,1.82,5.11);
                     float3 low=w-float3(35,.62,-1.45);
@@ -144,6 +164,21 @@ Shader "Lune/Painted Stone"
                     float pool=saturate(1-length(w.xz-float2(34.55,2.17))*.36);
                     float3 dark=float3(.279,.33,.522)+float3(.14,.182,.1)*a+float3(.17,.24,.326)*pool;
                     color=color*.201+base*(dark+float3(.88,.356,.096)*gold+float3(.09,.56,.86)*blue);
+                }
+                // Moonlight catches the upper faces and the edges of armour.
+                if(!deep && !vault && material!=14 && material!=15) {
+                    if(_Climate.z>.5) {
+                        float lightFromMoon=saturate(dot(n,float3(.57,.72,-.39))*.72+.32);
+                        float beam=.32+.54*lightFromMoon+.20*edge;
+                        color*=float3(1.12,.80,.87);
+                        color+=base*float3(.71,.117,.088)*beam+float3(.056,.004,.012)*beam;
+                        if(material==1)color+=float3(.26,.039,.035)*(.85+.15*sin(w.x*12+t*3));
+                    }
+                    if(_Climate.z<-.5) {
+                        float passing=.96+.04*sin(.48*t+w.z*.23+w.x*.18);
+                        color*=float3(.79,.89,1.04)*passing;
+                        color+=float3(.031,.047,.061);
+                    }
                 }
                 if(material==15)color=base*(1.35+.24*sin(3.37*t+w.x+.31*w.z))+float3(.021,.04,.061);
                 float dist=dot(w-_WorldSpaceCameraPos,-eye)-_EyeDistance;

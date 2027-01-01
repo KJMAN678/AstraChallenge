@@ -7,10 +7,10 @@ namespace Lune
         public Person PersonAt(int id)=>id<0 || id>=Data.people.Count?null:Data.people[id];
         public bool CanDream(Person p,Dream goal)
         {
-            if(p==null || p.act==Intent.Dead || (uint)goal>=(uint)Terms.Goals.Length)return false;
+            if(p==null || !p.Alive || (uint)goal>=(uint)Terms.Goals.Length)return false;
             if(p.species==Species.Wildlife)return goal==Dream.Friends||goal==Dream.Roam||goal==Dream.Family;
             if(p.species==Species.Monster)return goal==Dream.Ruler||goal==Dream.Protect||goal==Dream.Friends||goal==Dream.Roam;
-            if(goal==Dream.DefeatKing)return IsRealm && !p.army && (p.job==Profession.Warrior || p.job==Profession.Priest || p.job==Profession.Mage);
+            if(goal==Dream.DefeatKing)return IsRealm && !p.army && (p.job==Profession.Warrior || p.job==Profession.Priest || p.job==Profession.Mage || p.job==Profession.Hero);
             if(goal==Dream.Ruler)return p.army||p.species==Species.Demon||p.job==Profession.Tamer;
             if(goal==Dream.Read)return p.job==Profession.Mage||p.job==Profession.Priest;
             return goal!=Dream.Roam;
@@ -19,7 +19,7 @@ namespace Lune
         {
             var p=PersonAt(id);
             if(!CanDream(p,goal) || goal==p.dream)return false;
-            p.dream=goal;p.revision++;
+            p.dream=goal;p.priorDream=0;p.revision++;
             p.Think(goal switch{
                 Dream.Adventure=>"あの橋の先へ行ってみたい。",
                 Dream.Trade=>"いつか、行列のできる店に。",
@@ -40,9 +40,10 @@ namespace Lune
         public bool Possess(int id)
         {
             Person p=PersonAt(id);
-            if(p==null || p.act==Intent.Fallen || p.act==Intent.Dead)return false;
+            if(p==null || p.act==Intent.Fallen || !p.Alive)return false;
             if(p.manual)return true;
             Release();
+            p.nursing=0;
             ClearPost(p);p.gathering=-1;p.togetherUntil=0;
             Data.controlled=id;p.manual=true;p.revision++;
             if(p.battle<0)SetAct(p,Intent.Manual,0);
@@ -81,8 +82,11 @@ namespace Lune
             p.visit=-1;
             if(target==null||p.pos.Distance(target.pos)>2.1f)return;
             p.Face(target.pos);
+            if(target.Sick && p.Adult && !p.IsCreature && !p.Sick && (!target.tended || !target.herb && p.remedies>0))
+            {GiveCare(p,target);return;}
             if(target==Seller && Open && p.job==Profession.Warrior && !p.hasSword)
             {
+                Discuss(p,target,Topic.Sword,4*Hz,Topic.Coins);
                 if(Purchase(p))
                 {
                     p.equipped=true;p.Think("手に馴染むな。",Now);
@@ -93,6 +97,7 @@ namespace Lune
             }
             p.Think($"{target.name}、元気にしてた？",Now);
             target.Think("会えてよかった。",Now);
+            Discuss(p,target,SmallTalk(p,target),5*Hz);
             Note(Fact.Word,p,$"{p.name}と{target.name}が言葉を交わした。",target);
         }
     }

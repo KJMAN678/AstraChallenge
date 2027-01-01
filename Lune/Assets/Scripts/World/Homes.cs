@@ -73,6 +73,7 @@ namespace Lune
         {
             if(!OpenToLove(a,b)||a.partnerInLove>=0||b.partnerInLove>=0)return false;
             a.recentLoveDay=b.recentLoveDay=Day;
+            if(willing)Discuss(a,b,Topic.Heart,5*Hz);
             if(!willing || !consent)
             {
                 if(willing){a.Remember(b.id,MemoryKind.Refused,0,Now);a.feeling=Feeling.Worried;a.moodUntil=Now+Hz*64;}
@@ -88,6 +89,7 @@ namespace Lune
         {
             if(!OpenToLove(a,b)||a.partnerInLove!=b.id||b.partnerInLove!=a.id)return false;
             a.recentLoveDay=b.recentLoveDay=Day;
+            if(willing)Discuss(a,b,Topic.Heart,5*Hz);
             if(!willing||!consent)
             {
                 if(willing){b.Think("もう少し考えたい。",Now);a.Remember(b.id,MemoryKind.Refused,0,Now);}

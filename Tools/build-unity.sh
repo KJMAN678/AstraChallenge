@@ -38,7 +38,7 @@ test -s "$stage/Plaza.png"
 if grep -E 'Exception|Shader error|LUNE_CHECK failed' "$stage/player.log"; then exit 1; fi
 
 # Install only the verified player. Keep any previous build intact.
-dest="${1:-Builds}"
+dest="${1:-Builds/Unity}"
 mkdir -p "$dest"
 dest=$(cd "$dest" && pwd -P)
 if [[ -e "$dest/Lune.app" ]]; then

@@ -2,8 +2,8 @@
 # Archives the already built app and the three folders needed by Unity Hub.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app="${LUNE_APP:-$PWD/Builds/Lune.app}"
-dest="${1:-Builds}"
+app="${LUNE_APP:-$PWD/Builds/Unity/Lune.app}"
+dest="${1:-Builds/Unity}"
 if [[ ! -x "$app/Contents/MacOS/Lune" || "${app##*/}" != "Lune.app" ]]; then
   echo "先に ./Tools/build-unity.sh で Lune.app を作成してください。" >&2
   exit 1

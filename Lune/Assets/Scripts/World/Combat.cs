@@ -23,28 +23,28 @@ namespace Lune
             var e=new Encounter{id=slot>=0?slot:Data.encounters.Count,left=(int[])left.Clone(),right=(int[])right.Clone(),
                 started=Now,duel=duel,at=PersonAt(left[0]).pos};
             if(slot>=0)Data.encounters[slot]=e;else Data.encounters.Add(e);
-            foreach(int id in used)
-            {
-                var p=PersonAt(id);
-                var group=Party(p);
-                // During a chase, reserved formation slots may still be in
-                // motion. Begin melee at each actor's feet, not its waypoint.
-                if(p.HasApproach && group!=null && (group.Pursuing || group.recalled))
-                {
-                    p.pos=p.Ground;p.distance=p.WalkDistance;p.ClearApproach();
-                }
-                p.battle=e.id;
-                p.escaped=false;p.guarding=false;p.order=Order.Auto;p.enemy=p.castingAt=-1;
-                p.readyAt=Now+RandomInt(5,16);
-                p.onDuty=false;
-                SetAct(p,duel?Intent.Duel:Intent.Battle,0);
-                p.Face(PersonAt(Array.IndexOf(left,id)>=0?right[0]:left[0]).pos);
-                if(group!=null)group.stage=Journey.Engage;
-            }
+            foreach(int id in used)EnterBattle(e,PersonAt(id));
             var a=PersonAt(left[0]);var b=PersonAt(right[0]);
             Note(Fact.Clash,a,duel?$"王位を懸けて{a.name}と{b.name}が決闘を始めた。":
                 $"{LocalArea(a.pos)}で{a.name}と{b.name}が戦闘になった。",b).With(e.left,e.right);
             a.Think("来るぞ！",Now);return e;
+        }
+        void EnterBattle(Encounter e,Person p)
+        {
+            var group=Party(p);
+            // During a chase, reserved formation slots may still be in
+            // motion. Begin melee at each actor's feet, not its waypoint.
+            if(p.HasApproach && group!=null && (group.Pursuing || group.recalled))
+            {
+                p.pos=p.Ground;p.distance=p.WalkDistance;p.ClearApproach();
+            }
+            p.battle=e.id;
+            p.escaped=false;p.guarding=false;p.order=Order.Auto;p.enemy=p.castingAt=-1;
+            p.readyAt=Now+RandomInt(5,16);
+            p.onDuty=false;
+            SetAct(p,e.duel?Intent.Duel:Intent.Battle,0);
+            p.Face(PersonAt(Array.IndexOf(e.left,p.id)>=0?e.right[0]:e.left[0]).pos);
+            if(group!=null)group.stage=Journey.Engage;
         }
         public bool Command(Order order)
         {
@@ -74,7 +74,7 @@ namespace Lune
         {
             int martial=p.strength*3+p.vitality*2+p.agility+p.Level*3;
             int arcane=CanUse(p,Skill.Fire)?p.intellect*3+9:CanUse(p,Skill.Heal)?p.spirit*2+5:0;
-            return martial+arcane+p.maxHP/4+(p.equipped?14:0)+(p.hasArmour?10:0)+(p.talent!=Talent.None?5:0);
+            return martial+MagicPower(p,arcane)+(CanUse(p,Skill.Sunblade)?26:0)+p.maxHP/4+(p.equipped?14:0)+(p.hasArmour?10:0)+(p.talent!=Talent.None?5:0);
         }
 
         void Strike(Person p,Person target)
@@ -86,7 +86,7 @@ namespace Lune
             if(type==AttackKind.Heal)
             {
                 if(!CanUse(p,Skill.Heal)||p.mp<6)return;
-                p.mp-=6;target.hp=Math.Min(target.maxHP,target.hp+12+p.spirit+p.Level);
+                p.mp-=6;target.hp=Math.Min(target.maxHP,target.hp+MagicPower(p,12+p.spirit+p.Level));
                 target.Think("助かった……。",Now);
                 RecordAid(p,target);return;
             }
@@ -95,12 +95,14 @@ namespace Lune
             {
                 if(!CanUse(p,type==AttackKind.Ember?Skill.Fire:Skill.Frost)||p.mp<5)return;
                 p.mp-=5;
-                raw=7+p.intellect/2+p.Level+(type==AttackKind.Frost?4:0)-target.spirit/4;
+                raw=MagicPower(p,7+p.intellect/2+p.Level+(type==AttackKind.Frost?4:0))-target.spirit/4;
             }
             else
             {
                 raw=4+p.strength/2+p.Level/2+(p.equipped?5:0)+(type==AttackKind.Crush?5:0)-target.vitality/4;
             }
+            if(CanUse(p,Skill.Sunblade))raw+=target.army?10:6;
+            if(GuardedByHero(target))raw=raw*4/5;
             if(target.hasArmour)raw-=3;
             if(target.guarding)raw=(int)(raw*.52f);
             int damage=Math.Max(2,raw+RandomInt(-2,3));
@@ -210,6 +212,8 @@ namespace Lune
                 int[] team=Side(e,side==0);
                 bool won=e.victor==side;
                 bool wiped=!won && !(side==0?fledL:fledR);
+                bool rescued=won && !e.duel && (a?.mission==Mission.Incursion || a?.mission==Mission.Raid ||
+                    team.Length>1 && Array.Exists(team,id=>PersonAt(id).hp*3<=PersonAt(id).maxHP));
                 foreach(int id in team)
                 {
                     var p=PersonAt(id);
@@ -220,7 +224,11 @@ namespace Lune
                         continue;
                     }
                     if(p.hp<=0){p.hp=1;p.Think("手当てをしてもらった。",Now);}
-                    if(won && !e.duel){EarnXP(p,11);Recognise(p,4,0);}
+                    if(won && !e.duel)
+                    {
+                        EarnXP(p,11);Recognise(p,4,0);
+                        if(rescued && !p.foreigner && !p.army)p.lastDeed=Now;
+                    }
                     SetAct(p,p.manual?Intent.Manual:Intent.Rest,2);
                 }
             }
@@ -263,6 +271,7 @@ namespace Lune
             {
                 Encounter e=Data.encounters[i];
                 if(e.ended)continue;
+                if(e.right.Length<4 && PersonAt(e.left[0]).foreigner)ReinforceBorder(e);
                 if(Now-e.started>85*Hz && Standing(e.left)&&Standing(e.right))
                 {
                     // If the passage is blocked, disengage. A succession match ends by surrender.

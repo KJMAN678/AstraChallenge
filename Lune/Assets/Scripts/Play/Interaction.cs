@@ -8,9 +8,9 @@ namespace Lune.Play
 {
     public sealed partial class Game
     {
-        enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions, Music, Royal, Strategy }
+        enum Page { None, Ring, Register, Person, Goals, Guide, Scenes, Residents, Household, Actions, Preferences, Confirm, Details, Jobs, Map, Relations, Events, Dreams, Army, Tamer, Volunteer, Provinces, Freight, Purse, Market, Chapel, Almanac, YearRegions, Music, Royal, Strategy, Trials }
         enum Button { None, Close, Follow, WatchChase, Star, Control, Give, Choose, Inspect, Records, Centre, Speed, Residents,
-                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion, Sound, Volume, Mute, Listen, StopListening, Royal, SelectUnit, MarkSite, Supply, Directives, Command, MoreUnits, MoreRoyals, AutoAttack }
+                      Guide, Scenes, New, Next, Prev, Find, Home, Family, Act, Settings, Save, Load, Accept, Back, Select, WorldEvent, Tactic, Details, JobMenu, Training, Atlas, Visit, Instruct, Lore, JoinArmy, Relatives, Decision, ToggleAI, PinEvent, EventPlace, Filter, Memories, PinLife, NotifyEvent, Court, Keepers, Volunteer, Befriend, Assign, OpenDuel, Reflect, Provinces, ToRegion, Freight, Trader, ProvinceNews, Accounts, Market, Purchase, Chapel, WalkToChapel, Support, Almanac, HistoryTopic, HistoryYear, HistoryEvent, Latest, HistoryEnd, YearRegions, HistoryRegion, Sound, Volume, Mute, Listen, StopListening, Royal, SelectUnit, MarkSite, Supply, Directives, Command, MoreUnits, MoreRoyals, AutoAttack, Trials, TryEvent, EventCentre, LeaveTrial, Roofs }
         struct Hotspot
         {
             public float x,y,w,h;
@@ -52,7 +52,7 @@ namespace Lune.Play
             selected=follow=-1;look=null;watchChase=null;
             hits.Clear();down=dragging=panel=false;
             atEdge=leavePanel=bubbleTime=notifyTime=snackTime=0;
-            ResetRecords();notice=null;page=Page.None;offset=0;
+            ResetRecords();notice=null;specialNews=null;page=Page.None;offset=0;
             previousEvents=new int[World.Towns.Count];
             foreach(var t in World.Towns)previousEvents[t.Region]=t.Data.eventCount;
             Camera.height=8.35f;Camera.focus=P(.15f,.71f,.1f);
@@ -84,8 +84,18 @@ namespace Lune.Play
                 return P(at,Town.Height(at)+.38f);
             }
             if(Indoors.Carried(World,person,out var carer))
+            {
+                if(Indoors.InArms(carer,person))return new CradlePose(World,carer,person,0).centre;
                 return Indoors.CarrierPoint(carer,person)+Y(.36f);
-            return Indoors.Root(person)+Y(height*(person.Child?Walker.Stature(person):1)-.02f);
+            }
+            float lift=height*(person.Child?Walker.Stature(person):1)-.02f;
+            if(person.inside>=0)
+            {
+                if(person.age<3)lift=.31f;
+                else if(person.act==Intent.Sleep)lift=.63f;
+                else if(RoomLayout.Eating(person))lift=.54f+Math.Max(0,height-.84f)*person.Stature;
+            }
+            return town.layout.Root(person)+Y(lift*town.layout.Scale(person));
         }
         // Keep the high toss in frame while following. Picking continues to use
         // the body itself, not the space over the performer's head.
@@ -113,9 +123,19 @@ namespace Lune.Play
             {
                 if(!CanSee(p) && !World.RescuePending(p) || !VisibleInside(p))continue;
                 var screen=Position(p);
-                float k=H/Camera.height;
+                float k=H/Camera.height*town.layout.Scale(p);
+                bool asleep=p.inside>=0 && p.age>=3 && p.act==Intent.Sleep;
+                if(asleep)
+                {
+                    // A sleeper is a horizontal target. Use the closest point on
+                    // the projected pillow-to-foot line, even at a tight zoom.
+                    float ax=Lens.Right.Z*k,ay=-Lens.Up.Z*k;
+                    float along=((x-screen.X)*ax+(y-screen.Y)*ay)/Math.Max(.001f,ax*ax+ay*ay);
+                    along=Clamp(along,-.78f*p.Stature,.73f*p.Stature);
+                    screen.X+=ax*along;screen.Y+=ay*along;
+                }
                 float dx=(x-screen.X)/Math.Max(13,k*.36f);
-                float dy=(y-screen.Y)/Math.Max(17,k*(p.act==Intent.Read?.61f:.86f));
+                float dy=(y-screen.Y)/Math.Max(17,k*(asleep?.25f:p.act==Intent.Read?.61f:.86f));
                 float error=dx*dx+dy*dy;
                 if(error>1.35f)continue;
                 error+=screen.Z*.008f;
@@ -124,7 +144,7 @@ namespace Lune.Play
             }
             return id;
         }
-        static bool CanSee(Person p)=>p.act!=Intent.Dead;
+        static bool CanSee(Person p)=>p.Alive;
         public void Focus(int id,bool instant=false)
         {
             if(Get(id)==null)return;
@@ -133,6 +153,7 @@ namespace Lune.Play
             Select(id);follow=id;
             if(instant)Camera.focus=FollowPoint(Get(id));
             Close();
+            if(RoofsVisible && !VisibleInside(Get(id)))Message("O キーで屋根を隠すと、室内を見られます");
         }
         void Close()
         {
@@ -173,9 +194,11 @@ namespace Lune.Play
                 case 'h':case '?':Show(Page.Guide);break;
                 case 'j':ShowRecords();break;
                 case 'c':Centre();break;
+                case 'o':case 'O':ToggleRoofs();break;
                 case 'f':Focus(selected<0?0:selected);break;
                 case 'p':Show(Page.Residents);break;
-                case 'n':Show(Page.Scenes);break;
+                case 'n':Show(InTrial?Page.Trials:Page.Scenes);break;
+                case 'e':if(page==Page.Trials)Close();else Show(Page.Trials);break;
                 case 'm':Show(Page.Map);break;
                 case 'g':if(selected<0)Select(0);Show(Page.Purse);break;
                 case 'b':if(World.Towns.Count>1)Show(Page.Provinces);break;
@@ -185,7 +208,7 @@ namespace Lune.Play
                 case 't':if(World.IsRealm)OpenKeeper(selected);break;
                 case 'i':if(selected<0)Select(0);Show(Page.Details);break;
                 case 'a':if(World.Data.controlled>=0){Select(World.Data.controlled);Show(Page.Actions);}break;
-                case 's':if(Saves!=null)Show(Page.Preferences);break;
+                case 's':if(InTrial)Message("試遊中は元の世界の記録を保護しています");else if(Saves!=null)Show(Page.Preferences);break;
                 case 'v':
                     if(Music.Enabled){if(page==Page.Music)Close();else Show(Page.Music);}
                     break;
@@ -211,7 +234,7 @@ namespace Lune.Play
         {
             if(kind==5){Key(key);return;}
             if(kind==3 || kind==4 || kind==0 && down)followHeir=false;
-            if(kind==6){Save(Archive.Auto,true);return;}
+            if(kind==6){if(InTrial)EndTrial();Save(Archive.Auto,true);return;}
             mx=x;my=y;
             if(slidingVolume)
             {
@@ -337,7 +360,13 @@ namespace Lune.Play
                     break;
                 case Button.Control:
                     if(World.Data.controlled==selected){World.Release();Close();Message("本人の判断に任せました");}
-                    else if(World.Possess(selected)){Focus(selected);if(p.battle<0)Message(World.MayCommand(p)?"城の軍議卓をクリックして指示を出せます":"左クリックで行き先を指定   /   Esc で憑依を解除");}
+                    else if(World.Possess(selected))
+                    {
+                        Focus(selected);
+                        if(p.battle<0 && World.MayCommand(p))Message(RoofsVisible?
+                            "O キーで屋根を隠し、軍議卓をクリックしてください":"城の軍議卓をクリックして指示を出せます");
+                        else if(p.battle<0 && VisibleInside(p))Message("左クリックで行き先を指定   /   Esc で憑依を解除");
+                    }
                     else {Close();Message("今は憑依できません");}
                     break;
                 case Button.Give:Show(Page.Goals);break;
@@ -389,10 +418,17 @@ namespace Lune.Play
                 case Button.Filter:censusFilter=value;offset=0;break;
                 case Button.Memories:Select(value);Show(Page.Relations);break;
                 case Button.Centre:Centre();break;
+                case Button.Roofs:ToggleRoofs();break;
                 case Button.Speed:clock.Rate=value;break;
                 case Button.Residents:Show(Page.Residents);break;
                 case Button.Guide:Show(Page.Guide);break;
-                case Button.Scenes:Show(Page.Scenes);break;
+                case Button.Scenes:Show(InTrial?Page.Trials:Page.Scenes);break;
+                case Button.Trials:Show(Page.Trials);break;
+                case Button.TryEvent:
+                    if(page==Page.Trials && !TryEvent((EventKind)(value/10),value%10))Message("試遊を始められませんでした");
+                    break;
+                case Button.LeaveTrial:EndTrial();break;
+                case Button.EventCentre:CentreOnEvent(trialEntry);break;
                 case Button.Tactic:World.Command((Order)value);break;
                 case Button.New:ChangeScene(value);break;
                 case Button.Save:case Button.Load:case Button.Accept:case Button.Settings:SaveClick(button,value);break;
@@ -416,6 +452,7 @@ namespace Lune.Play
             foreach(var t in World.Towns)previousEvents[t.Region]=t.Data.eventCount;
             switch(mode)
             {
+                case "news":if(trialEntry!=null)specialNews=(World.Region,trialEntry);break;
                 case "orders":World.Possess(0);Focus(0,true);break;
                 case "ring":var at=Position(World.Hero);OpenRing(0,at.X,at.Y);break;
                 case "panel":mx=W/2;my=H-1;atEdge=1;panel=true;break;
@@ -427,10 +464,12 @@ namespace Lune.Play
                 case "realm":RecordBrowser(true);historyTopic=5;ChangeYear(-1);break;
                 case "families":RecordBrowser(true);historyTopic=2;ChangeYear(-1);break;
                 case "changes":RecordBrowser(true);historyTopic=6;ChangeYear(-1);break;
+                case "omens":RecordBrowser(true);historyTopic=8;break;
                 case "person":Select(0);Show(Page.Person);break;
                 case "rescue":Select(14);Show(Page.Person);break;
                 case "chapel":Select(14);Show(Page.Chapel);break;
                 case "goals":Select(0);Show(Page.Goals);break;
+                case "events":Show(Page.Trials);break;
                 case "scenes":Show(Page.Scenes);break;
                 case "details":Select(0);Show(Page.Details);break;
                 case "actions":World.Possess(0);Select(0);Show(Page.Actions);break;

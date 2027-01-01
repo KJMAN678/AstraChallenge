@@ -5,7 +5,7 @@ namespace Lune.Play
 {
     public sealed partial class Game
     {
-        static readonly string[] subjects={"すべて","お気に入り","家族","仕事と夢","冒険","王家と魔王軍","町の変化","死と救助"};
+        static readonly string[] subjects={"すべて","お気に入り","家族","仕事と夢","冒険","王家と魔王軍","町の変化","死と救助","異変"};
         readonly List<(int region,Entry e)> excerpts=new List<(int,Entry)>();
         int[] readThrough=Array.Empty<int>();
         int historyYear,historyTopic,historyRegion=-1,recordRegion=-1,anchorRegion=-1;
@@ -38,11 +38,12 @@ namespace Lune.Play
                     return false;
                 case 2:return e.fact==Fact.Adoption || e.fact==Fact.Love || e.fact==Fact.Marriage || e.fact==Fact.Birth || e.fact==Fact.Parent || e.fact==Fact.Move;
                 case 3:return e.fact==Fact.Change || e.fact==Fact.Goal || e.fact==Fact.Work || e.fact==Fact.Skill || e.fact==Fact.Sale;
-                case 4:return e.fact==Fact.Departure || e.fact==Fact.Journey || e.fact==Fact.Crossing || e.fact==Fact.Return ||
+                case 4:return e.happening==EventKind.Legend || e.fact==Fact.Departure || e.fact==Fact.Journey || e.fact==Fact.Crossing || e.fact==Fact.Return ||
                     e.fact==Fact.Clash || e.fact==Fact.Quest || e.fact==Fact.Gear;
-                case 5:return e.fact==Fact.Adoption || e.fact==Fact.Crown || e.fact==Fact.Raid || e.fact==Fact.Duty || e.fact==Fact.Tame || e.fact==Fact.Truce;
-                case 6:return e.fact==Fact.Building || e.fact==Fact.Storm || e.fact==Fact.Raid || e.fact==Fact.Supply;
+                case 5:return e.happening==EventKind.Incursion || e.happening==EventKind.RedMoon || e.fact==Fact.Adoption || e.fact==Fact.Crown || e.fact==Fact.Raid || e.fact==Fact.Duty || e.fact==Fact.Tame || e.fact==Fact.Truce;
+                case 6:return e.fact==Fact.WorldEvent || e.fact==Fact.Outcome || e.fact==Fact.Building || e.fact==Fact.Storm || e.fact==Fact.Raid || e.fact==Fact.Supply;
                 case 7:return e.fact==Fact.Rescue || e.fact==Fact.Loss || e.fact==Fact.Aid || e.fact==Fact.Revive;
+                case 8:return e.happening!=EventKind.None;
                 default:return true;
             }
         }
@@ -141,7 +142,7 @@ namespace Lune.Play
             Tag("町の近況",x+w-124,y,124,35,Button.Latest,0,false,13);
             y+=46;
             float tab=(w+5)/subjects.Length;
-            for(int i=0;i<subjects.Length;i++)Tag(subjects[i],x+tab*i,y,tab-5,34,Button.HistoryTopic,i,i==historyTopic,13);
+            for(int i=0;i<subjects.Length;i++)Tag(subjects[i],x+tab*i,y,tab-5,34,Button.HistoryTopic,i,i==historyTopic,tab<80?11:13);
             y+=47;
             int rows=Math.Max(1,(int)((pageH-265)/45)),total=excerpts.Count;
             if(anchorEntry>0)
@@ -166,7 +167,12 @@ namespace Lune.Play
                     Text(World.Towns[item.region].RegionName,x+150,y,109,42,13,TownColor(item.region),0,1);
                     start=264;
                 }
-                Text(e.line,x+start,y,w-start-5,42,14,Paper);
+                if(e.happening!=EventKind.None)
+                {
+                    EventSeal(e.happening,x+start+14,y+21,14);
+                    start+=34;
+                }
+                Text(e.line,x+start,y,w-start-5,42,14,e.fact==Fact.WorldEvent?EventTint(e.happening):Paper);
             }
             Navigation(total,rows);
             float bottom=pageY+pageH-60;

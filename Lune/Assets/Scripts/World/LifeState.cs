@@ -7,7 +7,7 @@ namespace Lune
     public enum TradeGood { Sword, Groceries, Ration, Armour, Remedy }
     public enum WhenClosed { Wait, TryAnother, ComeBack }
     public enum Talent { None, Defender, Spark, Craft, Bond, Fortune }
-    public enum Skill { Parry, HeavyCut, Publish, Bargain, Fire, Frost, Heal, Return, Hold, Intercept, Command, Bond, Charm, Haste, Temper, Masterwork }
+    public enum Skill { Parry, HeavyCut, Publish, Bargain, Fire, Frost, Heal, Return, Hold, Intercept, Command, Bond, Charm, Haste, Temper, Masterwork, Sunblade, Aegis }
     public enum Feeling { Calm, Happy, Grateful, Worried, Afraid, Angry, Grief, Inspired }
 
     public sealed partial class Purse
@@ -18,7 +18,7 @@ namespace Lune
 
     public sealed partial class Person
     {
-        public int[] experience=new int[8];
+        public int[] experience=new int[Terms.Jobs.Length];
         public int[] traits={100,60,10,10,10,10,10,10,10,10,5,5,5,5,5,5};
         public int maxHP=>traits[0];
         public int maxMP=>traits[1];
@@ -66,9 +66,9 @@ namespace Lune
             }
         }
         public bool Adult=>age>=18;
-        public bool Alive=>act!=Intent.Dead;
+        public bool Alive=>act!=Intent.Dead && act!=Intent.Abroad;
         public bool IsCreature=>species==Species.Wildlife || species==Species.Monster;
-        public bool CanWork=>Alive && Adult && !IsCreature && !apprentice && act!=Intent.Fallen;
+        public bool CanWork=>Alive && Adult && !IsCreature && !apprentice && act!=Intent.Fallen && !Sick && !foreigner;
     }
 
     public static class Settings
@@ -76,7 +76,7 @@ namespace Lune
         public static readonly int[] Prices={80,5,8,68,12};
         public static readonly string[] Goods={"鉄の剣","食材","携帯食","胸当て","薬草"};
         public static readonly string[] SkillNames={"受け流し","剛剣","呼び込み","値切り","火の矢","氷の槍","癒やし","蘇生",
-            "盾の構え","かばう","合図","心を結ぶ","軽業","声援","焼き入れ","名工の一打"};
+            "盾の構え","かばう","合図","心を結ぶ","軽業","声援","焼き入れ","名工の一打","暁の剣","仲間の加護"};
         public static readonly string[] Moods={"穏やか","うれしい","感謝","心配","恐れ","怒り","悲しみ","ひらめき"};
         public static readonly string[] Attributes={"HP","MP","筋力","耐久力","素早さ","知力","精神力","器用さ","魅力","運","商才","鍛冶","調理","育成","統率","社交"};
         public const int EmergencyMoney=160, DailyRent=6, Lodging=12, BuyHouse=310, Resuscitation=50, BusinessCapital=85;
@@ -85,6 +85,10 @@ namespace Lune
         {
             switch(intent)
             {
+                case Intent.Shelter:return "避難";
+                case Intent.Infirm:return "療養";
+                case Intent.Nurse:return "看病";
+                case Intent.Abroad:return "帰国";
                 case Intent.Tend:return "店番";
                 case Intent.SeekSword:case Intent.Shop:case Intent.Pay:return "買い物";
                 case Intent.Fit:return "装備を確認";

@@ -49,8 +49,6 @@ namespace Lune.Art
                 stone.Box(P(x,rows*.346f+.062f,z),alongX?length+.144f:.826f,.141f,alongX?.85f:length+.11f,cut);
             }
             Wall(g,34,6.34f,11.61f,11,true);
-            Wall(caveFront.mesh,34,-2.48f,11.72f,10,true);
-            Wall(g,34,-2.48f,11.72f,1,true);
             Wall(g,31.81f,.06f,3.88f,3,false);
             Wall(g,37.41f,4.6f,2.77f,5,false);
             Wall(g,34.51f,4.72f,1.46f,2,true);
@@ -96,6 +94,7 @@ namespace Lune.Art
             for(int j=0;j<12;j++)
             {
                 V o=P(r.Range(29.34f,38.82f),-.05f,j%2==0?5.53f:-2.03f);
+                if(o.Z<0 && (o.X<31.68f || o.X>36.08f))continue;
                 for(int k=0;k<4;k++)
                 {
                     var a=o+Rad(k*1.659f)*.24f;
@@ -107,6 +106,7 @@ namespace Lune.Art
             for(int j=0;j<67;j++)
             {
                 V o=P(r.Range(28.9f,39),.007f,j%2==0?r.Range(4.84f,5.66f):r.Range(-2.11f,-1.49f));
+                if(o.Z<0 && (o.X<31.68f || o.X>36.08f))continue;
                 g.Ball(o,.26f,r.Range(.12f,.31f),.19f,r.Tone(cut,.23f),6,3);
             }
         }

@@ -24,6 +24,7 @@ namespace Lune
                 var e=Note(Fact.Word,guest,$"{guest.name}は{host.name}からの{occasion}の誘いを断った。",host);
                 host.Remember(guest.id,MemoryKind.Refused,e.id,Now);
                 guest.Think(guest.tired>.8f?"少し休ませて。":"今は手が離せない。",Now);
+                Discuss(host,guest,activity==Intent.Mess?Topic.Meal:activity==Intent.Train?Topic.Sword:Topic.Crown,3*Hz);
                 return false;
             }
             var area=host.army?CastlePlan.Black:CastlePlan.Royal;
@@ -55,6 +56,9 @@ namespace Lune
             }
             if(!p.Reached || !other.Reached || p.togetherUntil>0)return true;
             p.togetherUntil=other.togetherUntil=Now+Hz*14;
+            var topic=p.act==Intent.Mess?Topic.Meal:p.act==Intent.Train?Topic.Sword:
+                p.AdoptedBy(other.id)||other.AdoptedBy(p.id)?Topic.Home:Topic.Crown;
+            Discuss(p,other,topic,p.togetherUntil-Now);
             foreach(var member in new[]{p,other})
             {
                 var partner=member==p?other:p;

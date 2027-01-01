@@ -17,11 +17,12 @@ namespace Lune.Play
             if(manual)World.Release();
             double fraction=clock.Remainder;
             int rate=clock.Rate,resume=lastRate;
-            var queue=alerts.ToArray();
+            var queue=alerts.ToArray();var special=specialNews;
             SetWorld(next);
             Camera.height=10.62f;Camera.focus=P(.24f,1.84f,3.35f);
             clock.Reset(fraction);clock.Rate=rate;lastRate=resume;
             foreach(var alert in queue)alerts.Enqueue(alert);
+            specialNews=special;
             if(announce)Message(World.RegionName+(manual?"　／　憑依を解除しました":""));
             return true;
         }
@@ -29,6 +30,7 @@ namespace Lune.Play
         {
             if(entry==null)return;
             if(from!=World.Region)VisitRegion(from);
+            if(entry.happening!=EventKind.None){CentreOnEvent(entry);return;}
             if(entry.fact!=Fact.Raid && Get(entry.who)?.Alive==true)Focus(entry.who,true);
             else GoToRecord(entry.id);
         }
@@ -130,7 +132,7 @@ namespace Lune.Play
                 Dot(glyph,cy,9,here?Ink:color);
                 Icon(id==0?Mark.Diamond:Mark.Leaf,glyph,cy,here?Gold:Ink,5.4f);
                 Text(t.RegionName,left+37,top+3,cardW-40,cardH*.51f,cardW<155?13:15,ink,0,1);
-                Text(t.Living.Count+"の命　 "+Terms.Weather[t.WeatherIndex],left+37,top+cardH*.48f,cardW-40,cardH*.43f,12,here?Ink:Pale);
+                Text(t.Living.Count+"の命　 "+t.SkyName,left+37,top+cardH*.48f,cardW-40,cardH*.43f,12,here?Ink:Pale);
             }
             float by=pageY+pageH-72;
             if(news.fact!=null)

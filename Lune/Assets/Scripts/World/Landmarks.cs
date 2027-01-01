@@ -28,7 +28,7 @@ namespace Lune
         }
         public string LocalArea(Spot where)
         {
-            if(Region==0)return Town.Region(where);
+            if(Region==0 || MoonHalls.Inside(where))return Town.Region(where);
             if(where.x>41)return "東の関所";
             if(where.x< -16 && where.z>1)return "領主の館";
             string name=Town.Region(where);

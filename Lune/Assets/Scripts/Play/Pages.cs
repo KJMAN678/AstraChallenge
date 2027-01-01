@@ -16,7 +16,7 @@ namespace Lune.Play
         static readonly string[] sceneTitles={"鐘の広場","店主の外出","足りない旅費","最後の一本","十五人の暮らし","月白の地下回廊","リュネ王国","黒曜の継承戦","王都と五つの町","星渡りの大陸","小さな手","教会の灯","噴水前の三つの輪","大剣の稽古","王女と軍議卓","黒曜城の初鳴き","王家を継ぐ子"};
         static readonly string[] sceneSub={
             "戦士と、噴水のそばの旧友。","武具店のリラはまだ白鹿亭の中。","手元は35G。あと45G足りない。","欲しかった剣が売り切れていた。",
-            "町の十五人と、二つの城の一日。","森から遺跡へ。二人の初めての旅。","75の命と、黒曜城から迫る魔王軍。","狼と魔法使いが次の王位を争う。",
+            "町の十五人と、二つの城の一日。","地下書庫から吊り橋を渡り、宝物庫へ。","75の命と、黒曜城から迫る魔王軍。","狼と魔法使いが次の王位を争う。",
             "400の命。各地の市をつなぐ交易路。","1,200の命。16の町に広がる暮らし。",
             "鍛冶屋の家に新しい命。兄になったルカ。","蘇生まであと21G。レオンはどうする？",
             "ロッコの曲芸に、ルカが目を輝かせる。","訓練人形を前に、レオンが大剣を振る。",
@@ -37,7 +37,7 @@ namespace Lune.Play
             }
             if(!panel)return;
             bool side=edge>=2;
-            float w=side?206:Math.Min(936,W-26),h=side?Math.Min(H-30,415):76;
+            float w=side?206:Math.Min(1000,W-26),h=side?Math.Min(H-30,470):76;
             float x=side?(edge==2?12:W-w-12):(W-w)/2;
             float y=side?(H-h)/2:(edge==0?13:H-h-13);
             bool between=side?((edge==2?mx<x+w+12:mx>x-12) && inside):
@@ -49,7 +49,7 @@ namespace Lune.Play
             }
             if(page!=Page.None)return;
             Card(x,y,w,h);
-            string weather=Terms.Weather[World.WeatherIndex];
+            string weather=World.SkyName;
             string date=World.Date;
             float unit=(w-30)/12f;
             Icon(Mark.Sun,x+31,y+37,Gold,11);
@@ -74,8 +74,8 @@ namespace Lune.Play
             }
             if(!side)Line(sx+10,y+17,sx+10,y+h-17,Smoke);
             float bx=side?x+15:sx+23,by=side?y+132:y+18;
-            int tools=(Saves==null?7:8)+(Music.Enabled?1:0);
-            float bw=side?w-30:(x+w-12-bx)/tools,bh=side?Math.Min(47,(h-140)/tools):40;
+            int tools=(Saves==null?8:9)+(Music.Enabled?1:0);
+            float bw=side?w-30:(x+w-12-bx)/(tools+.75f),bh=side?Math.Min(47,(h-140)/tools):40;
             void Tool(string label,Button cmd)
             {
                 bool hot=Area(bx,by,bw-2,bh,cmd);
@@ -83,7 +83,13 @@ namespace Lune.Play
                 Text(label,bx,by,bw-2,bh,bw>=76?15:13,hot?Gold:Paper,1,1);
                 if(side)by+=bh;else bx+=bw;
             }
-            Tool("広場",Button.Centre);Tool("地図",Button.Atlas);Tool("住人",Button.Residents);Tool("年表",Button.Records);Tool("物語",Button.Scenes);if(Saves!=null)Tool("保存",Button.Settings);Tool("AI",Button.Decision);
+            Tool("広場",Button.Centre);Tool("地図",Button.Atlas);
+            float roofWidth=side?bw:bw*1.75f;
+            RoofButton(bx,by,roofWidth-2,bh,side);
+            if(side)by+=bh;else bx+=roofWidth;
+            Tool("住人",Button.Residents);Tool("年表",Button.Records);Tool("物語",Button.Scenes);
+            if(Saves!=null)Tool("保存",Button.Settings);
+            Tool("AI",Button.Decision);
             if(Music.Enabled)Tool("音楽",Button.Sound);
             Tool("操作",Button.Guide);
         }
@@ -107,6 +113,7 @@ namespace Lune.Play
         {
             int count=ScenarioCount;
             Sheet("物語を始める","M で両城を訪ねられます。自動攻撃の初期設定は、開始後も王家（R）と魔王軍（K）で変更できます。",845,693,Mark.Leaf);
+            Tag("異変を試す   E",pageX+pageW-229,pageY+16,159,35,Button.Trials,0,false,14);
             int rows=(count+1)/2;
             float w=(pageW-60)*.5f,step=(pageH-118)/rows;
             for(int i=0;i<count;i++)
@@ -147,8 +154,8 @@ namespace Lune.Play
         }
         void Guide()
         {
-            Sheet("鐘の町リュネ","時の流れに任せて、気になる誰かの一日を追ってみましょう。",627,560,Mark.Sun);
-            float x=pageX+29,y=pageY+101,h=(pageH-178)/((World.IsRealm?12:10)+(World.Towns.Count>1?1:0)+(Music.Enabled?1:0));
+            Sheet("鐘の町リュネ","時の流れに任せて、気になる誰かの一日を追ってみましょう。",627,588,Mark.Sun);
+            float x=pageX+29,y=pageY+101,h=(pageH-178)/((World.IsRealm?14:12)+(World.Towns.Count>1?1:0)+(Music.Enabled?1:0));
             void Row(string left,string right)
             {
                 Text(left,x,y,185,h,14,Gold,0,1);Text(right,x+190,y,pageW-246,h,14);
@@ -162,14 +169,16 @@ namespace Lune.Play
             Row("Esc","メニューを閉じる / 憑依を解除する");
             Row("Space / 1・2・5・X","一時停止・再開 / 1・2・5・10倍速");
             Row("C / F / P","広場に戻る / 人物を追う / 住人を探す");
+            Row("O（英字） / 屋根","町・王城・魔王城の屋根と手前の壁を一括で切り替える");
             Row("M / I / G / A / L","地図 / 人物詳細 / 家計 / 憑依中の行動 / ローカルAI");
             if(World.Towns.Count>1)Row("B","広域図で町の移動・交易の記録を確認");
             if(World.IsRealm)
             {
                 Row("R / K / T","王家 / 魔王軍 / テイマー　各陣営で自動攻撃を切替");
-                Row("国王・魔王に憑依中","M で軍議卓へ移動し、卓をクリックして指示する");
+                Row("国王・魔王に憑依中","屋根を隠し、M で軍議卓へ移動。卓をクリックして指示");
             }
             if(Music.Enabled)Row("V / U","音楽・試聴 / 消音・解除");
+            Row("E","異変を試す / 試遊を終えて元の世界に戻る");
             Row("J / N / S / H","年表 / 新しい物語 / 保存・再開 / この手引き");
             Tag("町に戻る",x,pageY+pageH-62,pageW-58,40,Button.Close,0,true);
         }
@@ -212,13 +221,14 @@ namespace Lune.Play
         {
             Person p=personal?SelectedPerson:null;
             var shop=World.Data.shop;
-            string status=World.Date+"     "+Terms.Weather[World.WeatherIndex];
+            string status=World.Date+"     "+World.SkyName;
             Sheet(p==null?(World.Towns.Count==1?"世界年表":World.RegionName+" の近況"):p.name+" の人生",p==null?status:
                 $"{Terms.Peoples[(int)p.species]}　{p.age}歳　{p.JobName}  Lv.{p.Level}　　世帯の所持金  {World.Wallet(p).gold}G",695,591);
             float x=pageX+25,w=pageW-50,y=pageY+102;
             if(p!=null)
             {
-                if(!p.Alive)Memorial(p,x+3,y,w-324);
+                if(p.act==Intent.Abroad)Text("ノルド公国に帰還",x+3,y,w-324,48,15,Mint,0,1);
+                else if(!p.Alive)Memorial(p,x+3,y,w-324);
                 else
                 {
                     Text("夢　"+Terms.Goals[(int)p.dream],x+3,y,w-324,28,15,Gold,0,1);
@@ -254,7 +264,12 @@ namespace Lune.Play
                 if(over || e.id==anchorEntry)Rect(x,y,w,44,over?Smoke:Jade,6);
                 if(e.id==anchorEntry)Rect(x,y+3,3,38,Gold,1);
                 Text(Terms.Stamp(e.time),x+8,y,145,44,13,Mint);
-                Text(e.line,x+159,y,w-166,44,14,Paper);
+                if(e.happening!=EventKind.None)
+                {
+                    EventSeal(e.happening,x+172,y+22,15);
+                    Text(e.line,x+196,y,w-203,44,14,EventTint(e.happening));
+                }
+                else Text(e.line,x+159,y,w-166,44,14,Paper);
                 y+=48;
             }
             Navigation(rowIds.Count,countRows);
@@ -279,13 +294,12 @@ namespace Lune.Play
                 if(V.Distance(Camera.focus,target)>Camera.height*3)Camera.focus=target;
             }
             else watchChase=null;
-            look=tracked==null?(Spot?)null:World.RescuePending(tracked)?RescueCart.Position(World,tracked):Indoors.At(tracked);
+            look=tracked==null?(Spot?)null:World.RescuePending(tracked)?RescueCart.Position(World,tracked):town.layout.At(tracked);
             // At the chapel the party and litter should remain in sight even after a drag.
             var porch=Town.At(Place.Church);
             if(!look.HasValue && Camera.height<=8 && new Spot(Camera.focus.X,Camera.focus.Z).Distance(porch)<2.7f)
                 look=porch+new Spot(-.24f,-.71f);
-            // Looking down the eastern lane cuts away the roofs obscuring
-            // the two far posts and the rack, without changing the close-up.
+            // Clear nearby foliage around the two far posts and the rack.
             if(!look.HasValue && Camera.height<=9 && new Spot(Camera.focus.X,Camera.focus.Z).Distance(YardFocus)<1.91f)
                 look=Town.StrawPost(2)-new Spot(.64f,.56f);
             if(SelectedPerson!=null && SelectedPerson.thoughtAt>seenThought &&
@@ -297,11 +311,15 @@ namespace Lune.Play
                 Music.Update(ViewMusic(),dt);
                 if(page==Page.Music)songTime+=dt;
             }
+            OmenSymbols();
+            ConversationBubbles();
             if(page==Page.None){Speech();DrawOrders();TableHint();}
             Panel(dt);
+            TrialBar();
             Notify(dt);
             switch(page)
             {
+                case Page.Trials:TrialPicker();break;
                 case Page.Ring:Ring();break;
                 case Page.Guide:Guide();break;
                 case Page.Preferences:SaveMenu();break;

@@ -78,6 +78,10 @@ static partial class Program
             Check(towns.All(t=>t.Now==w.Now && t.Living.All(p=>p.Alive && t.Wallet(p).gold>=0 && t.PersonAt(p.id)==p)),"positive household balances and stable IDs");
             Check(towns.All(t=>t.Data.journal.Count==t.Data.eventCount),"ledger length");
         }
+        var events=towns.SelectMany(t=>t.Data.journal).Where(e=>e.fact==Fact.WorldEvent).ToArray();
+        var groups=events.GroupBy(e=>e.happening).Select(group=>$"{group.Key}={group.Count()}");
+        Console.WriteLine($"World calendar: {w.Events.count} draws, notifications {string.Join(", ",groups)}");
+        Check(events.Length>=w.Events.count && w.Events.due>w.Now-World.DayTicks,"world event clock and notices");
         long Total(Func<State,long> f)=>towns.Sum(t=>f(t.Data));
         Console.WriteLine($"Ending year • events {Total(t=>t.eventCount)}, people ever {Total(t=>t.people.Count)}, marriages {Total(t=>t.unions)}, resettled {Total(t=>t.resettlements)}, empty stock {Total(t=>t.shortStock)}, relief meals {Total(t=>t.reliefMeals)}, failed purchases {Total(t=>t.shortages-t.reliefMeals)}, visits when closed {Total(t=>t.closedVisits)}, imports {Total(t=>t.imports)}");
         Console.WriteLine($"Across borders: {Total(t=>t.intercityOrders)} orders, {Total(t=>t.goodsExported)} units for {Total(t=>t.tradeRevenue)}G. Built {Total(t=>t.newHomes)} new homes. Final populations: {string.Join(", ",towns.Select(t=>t.Living.Count))}");
@@ -106,6 +110,8 @@ static partial class Program
                 Console.WriteLine($"Restored in {timer.Elapsed.TotalSeconds:F3}s, working set with both worlds={Environment.WorkingSet/1048576d:F1}MiB");
                 Check(!backup && restored.Towns.Count==w.Towns.Count && restored.Now==World.YearTicks*(long)years,"restored full world");
                 Tick(restored,180);
+                Check(JsonSerializer.Serialize(w.Events,Json)==JsonSerializer.Serialize(restored.Events,Json),
+                    "preserve the global event calendar across towns");
                 foreach(var a in w.Towns)
                 {
                     var b=restored.Towns[a.Region];

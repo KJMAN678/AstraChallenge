@@ -111,6 +111,7 @@ namespace Lune.Art
             for(int i=0;i<68;i++)
             {
                 float x=r.Range(39.9f,60.52f),z=i%2==0?(HasCourts?r.Range(33.4f,38.71f):r.Range(12.09f,17.31f)):r.Range(-13.27f,-8.76f);
+                if(z<0 && x<43.32f)x+=4.2f;
                 if(i%4<2)PineTree(P(x,-.056f,z),r.Range(.77f,1.65f));
                 else g.Ball(P(x,-.08f,z),r.Range(.59f,1.52f),r.Range(.74f,3.43f),1.27f,r.Tone(c.edge,.184f),7,3);
             }

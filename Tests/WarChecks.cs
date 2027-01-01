@@ -36,6 +36,8 @@ static partial class Program
         var copy=Clone(w);
         Tick(w,220);Tick(copy,220);
         Check(!w.Destroyed(3) && w.Wallet(w.Seller).house==3 && !w.Data.shop.closed,"automatic rebuild");
+        // The coronation depends on when the expedition and the raid meet.
+        while(w.Now<600*World.Hz && (w.Data.army.crowns<1 || w.Ruler==null)){w.Step();copy.Step();}
         Check(w.Data.army.crowns>=1 && w.Ruler!=null && w.Now>400*World.Hz,"continued history after battle");
         Check(JsonSerializer.Serialize(w.Data,Json)==JsonSerializer.Serialize(copy.Data,Json),"same reconstruction and crowning after save");
         w=new World(Scenario.Kingdom);copy=Clone(w);

@@ -77,7 +77,7 @@ namespace Lune.Player
             {
                 if(!Enum.TryParse(Option("scene","Morning"),true,out Scenario mode) ||
                     !Enum.IsDefined(typeof(Scenario),mode))mode=Scenario.Morning;
-                game=new Game(mode);
+                game=new Game(mode,diagnostic?null:Application.persistentDataPath);
                 soundtrack=new UnityMusic(gameObject,game.Music,!diagnostic);
                 Measure();
                 if(diagnostic)PrepareTest();
@@ -251,7 +251,7 @@ namespace Lune.Player
             Shader.SetGlobalVector("_Market",new Vector4(-4.995f,1.78f,.755f,0));
             for(int k=0;k<8;k++)lamps[k]=Map(game.Lamps[k]);
             Shader.SetGlobalVectorArray("_Lights",lamps);
-            Shader.SetGlobalVector("_Climate",new Vector4(game.World.Season,game.World.WeatherIndex,0,0));
+            Shader.SetGlobalVector("_Climate",new Vector4(game.World.Season,game.World.WeatherIndex,game.SkyEffect,0));
             Shader.SetGlobalVector("_Tracked",Map(game.OcclusionPoint));
             if(game.generation!=sceneId)
             {
@@ -270,6 +270,11 @@ namespace Lune.Player
                 if(!Mathf.Approximately(t.localScale.x,p.scale))t.localScale=Vector3.one*p.scale;
             }
         }
+        bool roofKeyHeld;
+        void OnApplicationFocus(bool focused)
+        {
+            if(!focused)roofKeyHeld=false;
+        }
         void OnGUI()
         {
             if(game==null || scale<=0)return;
@@ -280,7 +285,16 @@ namespace Lune.Player
             else if(e.type==EventType.MouseUp && e.button==0)game.Input(2,pt.x,pt.y,0,0);
             else if(e.type==EventType.MouseMove || e.type==EventType.MouseDrag)game.Input(0,pt.x,pt.y,0,0);
             else if(e.type==EventType.ScrollWheel)game.Input(4,pt.x,pt.y,-e.delta.y*.45f,0);
-            else if(e.type==EventType.KeyDown)game.Input(5,0,0,0,(int)e.keyCode);
+            else if(e.type==EventType.KeyUp && e.keyCode==KeyCode.O)roofKeyHeld=false;
+            else if(e.type==EventType.KeyDown)
+            {
+                if(e.keyCode==KeyCode.O)
+                {
+                    if(roofKeyHeld || e.command || e.control || e.alt)return;
+                    roofKeyHeld=true;
+                }
+                game.Input(5,0,0,0,(int)e.keyCode);
+            }
             if(e.type!=EventType.Repaint)return;
             if(!diagnostic)game.Input(0,pt.x,pt.y,0,0);
             if(hud==null)hud=new HudRenderer();

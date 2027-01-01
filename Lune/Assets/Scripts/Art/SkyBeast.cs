@@ -252,7 +252,7 @@ namespace Lune.Art
             float level=perch*2.28f+(bird?walk*(.545f+.066f*flap):0);
             if(nestling)level+=(1-soon)*.44f+.14f*Sin(soon*Tau*.5f);
             float height=level+(asleep?.311f:.627f)+.018f*breath-.023f*walk*Cos(phase*2)-.096f*hit;
-            V origin=Indoors.Root(p)+P(p.Velocity)*(fraction/World.Hz);
+            V origin=BodyRoot(p)+P(p.Velocity)*(fraction/World.Hz);
             if(perch>0)origin+=Z(.87f*perch);
             if(nestling)origin=V.Lerp(P(CastlePlan.Nest,.024f),origin,soon);
             var facing=Rotation(yaw);

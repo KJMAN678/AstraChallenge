@@ -3,16 +3,17 @@ using System.Collections.Generic;
 
 namespace Lune
 {
-    public enum Mission { Woods, Dungeon, Castle, Raid, Rescue, Patrol }
+    public enum Mission { Woods, Dungeon, Castle, Raid, Rescue, Patrol, Incursion }
     public enum Journey { Assemble, Going, Rest, Engage, Returning, Complete, Lost }
     public enum FieldNeed { PressOn, Eat, Camp, Return }
-    public enum Cause { None, Combat, Age }
+    public enum Cause { None, Combat, Age, Quake, Storm, Plague }
     public enum AttackKind { Cut, Ember, Frost, Heal, Claw, Crush, Guard }
     [Serializable] public sealed partial class Company
     {
         public int id,leader,waypoint,returned,spoils;
         public List<int> roster=new List<int>();
         public Mission mission;
+        public Descent depth;
         public Journey stage;
         public long started,due,wake;
         public bool retreat,alarm;
@@ -43,5 +44,7 @@ namespace Lune
         public List<Company> companies=new List<Company>();
         public List<Encounter> encounters=new List<Encounter>();
         public int victories,defeats,revivals,rescued,returns;
+        public int chestDay;
+        public long chestAt;
     }
 }

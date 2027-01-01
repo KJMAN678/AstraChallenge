@@ -2,14 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
  <key>CFBundleExecutable</key><string>Lune</string>
- <key>CFBundleIdentifier</key><string>local.astrachallenge.lune.preview</string>
+ <key>CFBundleIdentifier</key><string>local.astrachallenge.lune.metal</string>
  <key>CFBundleDisplayName</key><string>鐘の町リュネ</string>
  <key>CFBundleName</key><string>Lune</string>
  <key>CFBundlePackageType</key><string>APPL</string>
- <key>CFBundleVersion</key><string>8</string>
- <key>CFBundleShortVersionString</key><string>0.8</string>
+ <key>CFBundleVersion</key><string>13000</string>
+ <key>CFBundleShortVersionString</key><string>0.13.0</string>
  <key>CFBundleIconFile</key><string>Lune.icns</string>
  <key>LSMinimumSystemVersion</key><string>14.0</string>
+ <key>LSApplicationCategoryType</key><string>public.app-category.simulation-games</string>
  <key>NSHighResolutionCapable</key><true/>
  <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

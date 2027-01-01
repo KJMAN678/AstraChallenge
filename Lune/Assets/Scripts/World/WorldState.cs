@@ -4,16 +4,16 @@ using System.Collections.Generic;
 namespace Lune
 {
     public enum Scenario { Morning, Errand, LowFunds, SoldOut, Village, Expedition, Kingdom, Succession, Provinces, Continent, Hearth, Chapel, Juggling, Sparring, Council, Hatchling, Legacy }
-    public enum Profession { Warrior, Merchant, Mage, Priest, Guard, Tamer, Bard, Smith }
+    public enum Profession { Warrior, Merchant, Mage, Priest, Guard, Tamer, Bard, Smith, Hero }
     public enum Species { Human, Elf, Dwarf, Beastfolk, Demon, Monster, Wildlife }
-    public enum Intent { Rest, Tend, SeekSword, Pay, Fit, Meet, Invite, Join, Depart, Travel, Wait, Budget, NoStock, Read, Break, Return, Explore, Manual, Work, Eat, Sleep, Social, Bath, Toilet, Play, Affection, Home, Camp, Battle, Fallen, Dead, Rescue, Guard, Visit, Shop, Forge, Study, Perform, Patrol, Pray, Train, Care, Fetch, Cook, Change, Harvest, Hunt, Revive, Follow, March, Rebuild, Mourn, Duel, Council, Nest, Audience, Mess, Watch }
+    public enum Intent { Rest, Tend, SeekSword, Pay, Fit, Meet, Invite, Join, Depart, Travel, Wait, Budget, NoStock, Read, Break, Return, Explore, Manual, Work, Eat, Sleep, Social, Bath, Toilet, Play, Affection, Home, Camp, Battle, Fallen, Dead, Rescue, Guard, Visit, Shop, Forge, Study, Perform, Patrol, Pray, Train, Care, Fetch, Cook, Change, Harvest, Hunt, Revive, Follow, March, Rebuild, Mourn, Duel, Council, Nest, Audience, Mess, Watch, Shelter, Infirm, Nurse, Abroad }
     public enum Dream { Adventure, Read, Trade, Protect, Friends, Family, Mastery, Ruler, Roam, DefeatKing }
-    public enum Fact { Arrival, Closed, Expensive, Empty, Sale, Gear, Friend, Departure, Crossing, Journey, Return, Meal, Change, Goal, Rest, Work, Word, Clash, Rescue, Loss, Revive, Marriage, Birth, Crown, Raid, Tame, Building, Duty, Aid, Move, Supply, Quest, Skill, Parent, Love, Save, Storm, Adoption, Truce }
+    public enum Fact { Arrival, Closed, Expensive, Empty, Sale, Gear, Friend, Departure, Crossing, Journey, Return, Meal, Change, Goal, Rest, Work, Word, Clash, Rescue, Loss, Revive, Marriage, Birth, Crown, Raid, Tame, Building, Duty, Aid, Move, Supply, Quest, Skill, Parent, Love, Save, Storm, Adoption, Truce, WorldEvent, Outcome }
     public enum Order { Auto, Attack, Defend, Retreat }
 
     public static class Terms
     {
-        public static readonly string[] Jobs={"戦士","店主","魔法使い","神父","城の兵士","テイマー","遊び人","鍛冶屋"};
+        public static readonly string[] Jobs={"戦士","店主","魔法使い","神父","城の兵士","テイマー","遊び人","鍛冶屋","勇者"};
         public static readonly string[] Peoples={"人間","エルフ","ドワーフ","獣人","魔族","魔物","動物"};
         public static readonly string[] Goals={"遠くへ冒険に出る","魔導書を読み解く","店を繁盛させる","町を守る","仲間を増やす","家族を支える","腕を磨く","魔王を目指す","遠くの森を巡る","魔王を倒す"};
         public static readonly string[] Seasons={"春","夏","秋","冬"};
@@ -32,6 +32,7 @@ namespace Lune
         public int id, who, other,third=-1;
         public long time;
         public Fact fact;
+        public EventKind happening;
         public Spot place;
         public string line;
         public int[] participants;
@@ -81,8 +82,8 @@ namespace Lune
         public List<Spot> path=new List<Spot>();
         public int waypoint;
         public bool Reached => waypoint>=path.Count;
-        public string JobName => IsCreature?speciesName:!Adult?"子ども":apprentice?"見習い":Terms.Jobs[(int)job];
-        public int[] levels=new int[8];
+        public string JobName => foreigner?(act==Intent.Abroad?"帰国した遠征兵":"ノルド遠征兵"):IsCreature?speciesName:!Adult?"子ども":apprentice?"見習い":Terms.Jobs[(int)job];
+        public int[] levels=new int[Terms.Jobs.Length];
         public int Level => levels[(int)job];
         public int age=25;
         public float Stature

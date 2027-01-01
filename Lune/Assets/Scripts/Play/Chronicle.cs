@@ -13,7 +13,7 @@ namespace Lune.Play
         readonly Queue<(int region,Entry item)> alerts=new Queue<(int,Entry)>();
         bool InCensus(Person p)=>censusFilter switch{
             0=>p.Alive,1=>p.favorite,2=>World.Adventurer(p),3=>p.CanWork && (p.job==Profession.Merchant||p.job==Profession.Smith),
-            4=>p.Alive && p.Child,5=>p.Alive && p.army,6=>p.Alive && p.wild,7=>World.RescuePending(p),_=>!p.Alive};
+            4=>p.Alive && p.Child,5=>p.Alive && p.army,6=>p.Alive && p.wild,7=>World.RescuePending(p),_=>p.act==Intent.Dead};
         void ResetRecords()
         {
             openedEntry=anchorEntry=-1;recordOwner=-2;indexed=censusFilter=0;
@@ -69,7 +69,12 @@ namespace Lune.Play
             Sheet("出来事の記録",Terms.Stamp(e.time)+"　／　"+PlaceOf(place,e),count>3?748:657,count>4?477:392,Mark.Book);
             float x=pageX+25,w=pageW-50,y=pageY+109;
             Rect(x,y,w,61,Night,7);
-            Text(e.line,x+16,y+2,w-32,57,16,Paper,0,1);
+            if(e.happening!=EventKind.None)
+            {
+                EventSeal(e.happening,x+32,y+30,21);
+                Text(e.line,x+64,y+2,w-78,57,15,Paper,0,1);
+            }
+            else Text(e.line,x+16,y+2,w-32,57,16,Paper,0,1);
             y+=78;
             bool remote=place!=World;
             Text(remote && World.Data.controlled>=0?"人物や現地へ移ると、現在の憑依が解除されます。":"この出来事に関わった人",x+1,y,w,24,14,Pale);

@@ -2,7 +2,7 @@
 # Run the signed macOS player without reading or overwriting personal save slots.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app="${LUNE_APP:-$PWD/Builds/Lune.app}"
+app="${LUNE_APP:-$PWD/Builds/Unity/Lune.app}"
 mode="${1:-runtime}"
 source_dir=""
 case "$mode" in

@@ -113,21 +113,25 @@ namespace Lune
             if(t>=2 && b.beat<2)
             {
                 b.beat=2;speaker.Think(b.report,Now);guest?.FaceFromStop(speaker.pos);
+                Discuss(speaker,leader,Topic.Shield,4*Hz);
             }
             if(t>=6 && b.beat<3)
             {
                 b.beat=3;speaker.Think(Stores(dark)<20?"倉の蓄えが心配です。":"ここが進軍の要です。",Now);
+                Discuss(speaker,leader,Stores(dark)<20?Topic.Meal:Topic.Adventure,3*Hz);
                 if(guest!=null){guest.Think("この道が、町へ……。",Now);guest.FaceFromStop(area.table);}
             }
             if(t>=9 && b.beat<4)
             {
                 b.beat=4;leader.Think(Interregnum && !dark?"皆で守りを固めよう。":"兵と食料をどう動かすか……。",Now);
+                Discuss(leader,speaker,Topic.Shield,3*Hz,Topic.Meal);
                 if(guest!=null)guest.FaceFromStop(leader.pos);
             }
             if(t>=12 && b.beat<5)
             {
                 b.beat=5;
                 DecideCouncil(dark,leader,speaker);
+                Discuss(leader,speaker,Topic.Crown,3*Hz);
                 if(guest!=null)
                 {
                     Recognise(guest,2,0);speaker.Regard(guest,4,Now);

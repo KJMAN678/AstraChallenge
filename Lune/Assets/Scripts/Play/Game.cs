@@ -22,31 +22,38 @@ namespace Lune.Play
         public int generation {get;private set;}
         public float Seconds => (float)World.Now/Lune.World.Hz;
         public float Daylight,Amber,Wet;
+        public float SkyEffect=>World.Crimson?1:World.Storming?-1:0;
         public V Sun;
         Village town;
         readonly Sparks flashes=new Sparks();
         Spot? look=null;
         bool followHeir;
-        public Game(Scenario scene)
+        public Game(Scenario scene,string preferencesDirectory=null)
         {
-            SetWorld(new World(scene));
+            ReadRoofSetting(preferencesDirectory);
+            SetWorld(Lune.World.NewStory(scene));
         }
         public void SetWorld(World world)
         {
-            bool enabled=World?.Oracle!=null;
-            if(World!=null && World!=world)World.UseOracle(null);
+            bool enabled=!InTrial && World?.Oracle!=null;
+            if(World!=null && World!=world && World!=suspended?.world)World.UseOracle(null);
             if(town==null || town.Region!=world.Region)town=new Village(world.Region);
             World=world;generation++;
             if(enabled)EnableLocal(true);
             Drawables.Clear();Drawables.AddRange(town.pieces);Drawables.AddRange(flashes.pieces);
+            town.layout.Arrange(World);
             ResetView();
             followHeir=false;
             if(World.Now==0 && World.Data.scene==Scenario.Council){ViewCourt(16);Select(World.Court.royal.speaker);}
             if(World.Now==0 && World.Data.scene==Scenario.Hatchling){ViewCourt(17);Select(World.Court.keeper);}
             if(World.Data.scene==Scenario.Legacy && World.Now==0 && World.King!=null)
             {
-                Camera.focus=P(CastlePlan.Royal.throne+new Spot(-.18f,-1.08f),1.12f);
-                Camera.height=4.98f;
+                if(RoofsVisible)ViewCourt(1);
+                else
+                {
+                    Camera.focus=P(CastlePlan.Royal.throne+new Spot(-.18f,-1.08f),1.12f);
+                    Camera.height=4.98f;
+                }
                 Select(World.King.id);followHeir=true;
             }
             if(World.Data.scene==Scenario.Sparring && World.Now==0)
@@ -81,8 +88,15 @@ namespace Lune.Play
         }
         public void StartPreview(double seconds,string camera,string mode,int w,int h)
         {
+            if(mode=="rooms" || mode=="rooms-panel")
+            {
+                RoofsVisible=false;
+                if(mode=="rooms-panel")mode="panel";
+            }
             // A capture can jump past an entire conversation without rendering a frame.
             // Let the usual HUD logic pick the current thought once the clock has advanced.
+            if(camera!=null && camera.StartsWith("event-") && int.TryParse(camera.Substring(6),out int choice))
+                TryEvent((EventKind)(choice/10),choice%10);
             long start=World.Now;
             clock.Advance(World,seconds);
             if(!string.IsNullOrEmpty(camera) && camera!="opening")followHeir=false;
@@ -92,6 +106,8 @@ namespace Lune.Play
             if(camera=="landmark"){Camera.height=10.6f;Camera.focus=P(.45f,2.17f,4.26f);}
             if(camera=="quay"){Camera.height=9.84f;Camera.focus=P(6.76f,1.01f,5.91f);}
             if(camera=="wide"){Camera.height=16.5f;Camera.focus=P(.1f,1.92f,.56f);}
+            if(camera=="inn"){Camera.height=5.05f;Camera.focus=P(-4.32f,.62f,5.65f);}
+            if(camera=="home"){Camera.height=4.52f;Camera.focus=P(13.58f,.67f,11.34f);}
             if(camera=="shop"){Camera.height=3.7f;Camera.focus=P(-3.41f,1.07f,1.379f);}
             if(camera=="damage"){Camera.height=9.64f;Camera.focus=P(-6.62f,.74f,1.86f);}
             if(camera=="yard")ViewYard();
@@ -111,6 +127,11 @@ namespace Lune.Play
             if(camera=="estates"){Camera.height=13.52f;Camera.focus=P(-24.44f,1.71f,-21.43f);}
             if(camera=="south"){Camera.height=19.61f;Camera.focus=P(-10.35f,1.77f,-19.2f);}
             if(camera=="vault"){Camera.height=8.1f;Camera.focus=P(Town.Vault,.8f);}
+            if(camera=="depths")ViewDungeon(w/(float)Math.Max(1,h));
+            if(camera=="treasure")ViewTreasure();
+            if(camera=="library"){Camera.height=6.25f;Camera.focus=P(37.43f,.78f,-6.08f);}
+            if(camera=="grotto"){Camera.height=7.23f;Camera.focus=P(28.3f,.84f,-6.62f);}
+            if(camera=="crossing"){Camera.height=6.27f;Camera.focus=P(MoonHalls.Wood,.73f,-12.5f);}
             if(camera=="hero"){Camera.height=2.82f;Camera.focus=P(World.Hero.Ground,1+Town.Height(World.Hero.Ground));}
             if(camera=="overview")Camera.ShowMap();
             Camera.Resize(w,h);
@@ -119,8 +140,8 @@ namespace Lune.Play
         public void Frame(double dt,int width,int height)
         {
             World.Watched=follow>=0?follow:selected;
-            if(page!=Page.Strategy)clock.Advance(World,dt);
-            if(clock.Rate>0 && World.Pending>0)World.PumpDecisions();
+            if(page!=Page.Strategy && page!=Page.Trials)clock.Advance(World,dt);
+            if(page!=Page.Trials && clock.Rate>0 && World.Pending>0)World.PumpDecisions();
             if(followHeir && World.Now>=11*Lune.World.Hz && page==Page.None)
             {
                 followHeir=false;
@@ -138,10 +159,13 @@ namespace Lune.Play
             Amber=Math.Clamp(1-level*1.83f,0f,1f);
             Wet=World.WeatherIndex==0?0:(World.WeatherIndex==1?.42f:.84f);
             Sun=V.Normalize(P(-.82f*Cos(sunAngle),Math.Max(.45f,.32f+level*1.025f),-.445f));
+            town.layout.Arrange(World);
             Hud.Clear();
             Layout((float)dt,width,height);
             Animate((float)dt);
-            town.Update(World,Seconds,Camera,look,(float)clock.Remainder);
+            int previous=town.pieces.Count;
+            town.Update(World,Seconds,Camera,look,(float)clock.Remainder,RoofsVisible);
+            for(int i=previous;i<town.pieces.Count;i++)Drawables.Add(town.pieces[i]);
             GatherLight();flashes.Tick(World,Camera,(float)clock.Remainder);
         }
     }

@@ -50,10 +50,15 @@ namespace Lune.Art
             bool hammer=p.act==Intent.Forge || p.act==Intent.Rebuild && p.Reached && p.job==Profession.Smith;
             bool usingSword=p.equipped && (p.act==Intent.Train || p.act==Intent.Battle || p.act==Intent.Duel);
             bool paying=(p.act==Intent.Shop || p.act==Intent.Pay || (p.id==1 && world.Hero.act==Intent.Pay && world.Open));
-            bool talking=p.act==Intent.Invite||p.act==Intent.Join||p.act==Intent.Social||p.act==Intent.Affection||p.act==Intent.Audience;
+            float conversation=0;
+            if((p.act==Intent.Invite || p.act==Intent.Join || p.act==Intent.Social || p.act==Intent.Affection ||
+                p.act==Intent.Audience || p.act==Intent.Rest || p.act==Intent.Manual) && world.InDialogue(p) &&
+                p.dialogue.Speaking(world.PersonAt(p.dialogue.other).dialogue.subject,world.Now,fraction,out float turn))
+                conversation=Window(turn,0,.18f,.52f,.89f);
             float seconds=(world.Now+fraction-p.begun)/World.Hz;
             float equipped=p.act==Intent.Fit?Clamp(1f-Math.Abs(seconds-1)*.69f):0;
-            TurnTo(p.Walking?p.Facing:atTable?p.Ground.z>court.dining.z?180:0:throne||dining||sleeping?180:p.act==Intent.Forge?188:p.heading,dt);
+            float restYaw=p.inside>=0 && dining && layout!=null?layout.DiningYaw(p):180;
+            TurnTo(p.Walking?p.Facing:atTable?p.Ground.z>court.dining.z?180:0:throne||dining||sleeping?restYaw:p.act==Intent.Forge?188:p.heading,dt);
             walk=Dampen(walk,p.Walking?1:0,17,dt);
             sit=Dampen(sit,reading||dining||throne?1:0,9,dt);
             if(throne || thronePose>0)
@@ -66,7 +71,7 @@ namespace Lune.Art
             float greeting=throne && p.act==Intent.Audience && p.togetherUntil>world.Now
                 ?Window((world.Now-p.thoughtAt+fraction)/World.Hz,.1f,.76f,1.48f,2.38f):0;
             interact=Dampen(interact,paying?1:0,9,dt);
-            salutation=Dampen(salutation,talking?1:0,7,dt);
+            salutation=Dampen(salutation,conversation,7,dt);
             draw=Dampen(draw,equipped,12,dt);
 
             var advance=p.Velocity*(fraction/World.Hz);
@@ -74,12 +79,14 @@ namespace Lune.Art
             float step=cycle*Tau;
             float breath=Sin(t*2.23f+p.id*1.76f);
             Q face=Rotation(yaw);
-            V root=Indoors.Root(p)+P(advance);
+            V root=BodyRoot(p)+P(advance);
             root+=V.Transform(Z(strike*.16f-recoil*.109f),face);
             if(reading)root+=Z(.354f*sit);
-            if(atTable)root+=Y(.555f*(1-size)*sit);
+            if(dining)root+=Y(.555f*(1-size)*sit);
             V InWorld(V d)=>root+V.Transform(d*size,face);
-            float hip=.911f-.317f*sit-.039f*walk*(1+Cos(step*2))*.5f+.005f*breath;
+            bool sick=p.act==Intent.Infirm && !p.Walking,help=p.act==Intent.Nurse && p.Reached && p.herbStop==0;
+            float stoop=sick?18+3*breath:help?10+3*Sin(t*3):p.act==Intent.Shelter?7:0;
+            float hip=.911f-stoop*.0034f-.317f*sit-.039f*walk*(1+Cos(step*2))*.5f+.005f*breath;
             if(regal>0)
             {
                 // Shorter successors sit nearer the front edge of the same cushion.
@@ -89,19 +96,19 @@ namespace Lune.Art
                 origin=root;frame=face;
             }
             body.position=InWorld(P(.027f*Sin(step)*walk,hip,0));
-            body.rotation=face*Rotation(4*Sin(step)*walk,2*walk+interact*11+sit*4-13*regal+breath*.73f+strike*11-recoil*9,2.2f*Sin(step)*walk);
+            body.rotation=face*Rotation(4*Sin(step)*walk,stoop+2*walk+interact*11+sit*4-13*regal+breath*.73f+strike*11-recoil*9,2.2f*Sin(step)*walk);
             body.scale=size;
             shade.position=root+Y(.002f);shade.scale=size;
             shade.visible=!sleeping && Math.Abs(p.Ground.x-8)>2.65f;
             head.Place(body,P(0,.661f,.01f),Rotation((6*Sin(t*.71f+p.id)+2*Cos(step)*walk)*(1-interact),
-                sit*9+interact*9+draw*14+2*Sin(t*1.3f)+5*salutation*Sin(t*4.75f),1.4f*breath));
+                stoop*.47f+sit*9+interact*9+draw*14+2*Sin(t*1.3f)+5*salutation*Sin(t*4.75f),1.4f*breath));
             if(p.Child)head.scale*=1+(18-p.age)*.024f;
             if(apron)wrap.Place(body,default,Rotation(0,walk*(6+2*Sin(step*2))-interact*11));
             else wrap.Place(body,Y(.46f),Rotation(0,5+walk*(12+3*Sin(step*2))-sit*4,2.7f*Sin(t*2.06f)));
             wrap.visible=!sleeping && (!apron ||sit<.2f);
             book.visible=reading || studying;
             book.Place(body,P(0,.151f,.312f),Rotation(0,-24+2*breath));
-            shield.visible=p.equipped && !sleeping && !dining && !throne && regal<.2f;
+            shield.visible=p.inside<0 && p.equipped && !sleeping && !dining && !throne && regal<.2f;
             shield.Place(body,P(-.22f,.118f,.042f),Rotation(2,39+walk*5*Cos(step),-3));
             sword.visible=p.hasSword&&(!p.equipped&&p.act==Intent.Fit||usingSword);
             for(int i=0;i<2;i++)
@@ -142,6 +149,13 @@ namespace Lune.Art
                 if(p.act==Intent.Pray || studying)
                     {up=-19;elbow=-86;twist=-side*(p.act==Intent.Pray?29:12);outwards=-2*side;}
                 if(dining && side>0){up=-39-17*Cos(t*3);elbow=-84+38*Cos(t*3);twist=-23;}
+                if(sick)
+                {
+                    up=side>0?-42+4*breath:-29;elbow=side>0?-112:-89;
+                    twist=-side*26;outwards=-side*8;
+                }
+                if(help){up=-58+side*9*Sin(t*2.3f);elbow=-45-side*9*Sin(t*2.3f);twist=-side*11;outwards=side*6;}
+                if(p.act==Intent.Shelter && side==1){up=-111;elbow=-54;twist=-16;outwards=17;}
                 if(casting){up=side>0?-74:-61;elbow=-33-27*strike;twist=-side*14;outwards=side*10;}
                 if(p.guarding && side<0){up=-64;elbow=-41;outwards=-8;}
                 if(usingSword && side>0)
@@ -157,10 +171,16 @@ namespace Lune.Art
             sword.position=hands[1].World(Y(-.064f));sword.scale=size;
             float swingAmount=p.battle>=0?strike:.5f+.5f*Sin(t*4);
             sword.rotation=usingSword?face*Rotation(6,-157+79*swingAmount,22-25*swingAmount):face*Rotation(0,-123-47*draw,12);
-            tool.visible=p.Adult && p.act!=Intent.Fetch && !sleeping && !dining && (hammer || ((wizard||person.job==Profession.Priest||
+            tool.visible=!help && !sick && p.act!=Intent.Shelter && p.Adult && p.act!=Intent.Fetch && !sleeping && !dining && (hammer || ((wizard||person.job==Profession.Priest||
                 p.job==Profession.Tamer)&& sit<.4f && !studying && p.act!=Intent.Pray) || p.job==Profession.Merchant&&interact>.17f);
             tool.position=hands[1].World(Y(-.054f));tool.scale=size;
             tool.rotation=face*Rotation(0,casting?28+17*strike:hammer?48+45*Sin(t*5):-7+4*walk*Cos(step),8);
+            if(p.act==Intent.Care && p.Adult && world.Here==EventKind.Legend)
+            {
+                var child=world.PersonAt(world.Events.anchor);
+                if(Indoors.InArms(p,child) && Indoors.Carried(world,child,out _))
+                    WelcomeChild(world,child,fraction);
+            }
             if(sleeping)
             {
                 Q sleep=Rotation(180,-90,0)*Q.Inverse(face);

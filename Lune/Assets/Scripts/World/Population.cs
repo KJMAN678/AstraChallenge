@@ -124,8 +124,14 @@ namespace Lune
             foreach(var p in Data.people)
             {
                 if(p.nextBirthday<=0)p.nextBirthday=p.born+YearTicks;
-                if(p.levels==null ||p.levels.Length!=8 || (uint)p.job>=8 || p.traits==null||p.traits.Length!=16 ||
-                   p.experience==null ||p.experience.Length!=8 ||(uint)p.act>(uint)Intent.Watch || (uint)p.species>6 ||(uint)p.dream>=Terms.Goals.Length || p.targetPlace>=Town.Houses.Length)
+                // The first eight occupations retain their previous indices.
+                if(p.levels?.Length==8 && p.experience?.Length==8 && (uint)p.job<8)
+                {
+                    Array.Resize(ref p.levels,Terms.Jobs.Length);
+                    Array.Resize(ref p.experience,Terms.Jobs.Length);
+                }
+                if(p.levels==null ||p.levels.Length!=Terms.Jobs.Length || (uint)p.job>=Terms.Jobs.Length || p.traits==null||p.traits.Length!=16 ||
+                   p.experience==null ||p.experience.Length!=Terms.Jobs.Length ||(uint)p.act>(uint)Intent.Abroad || (uint)p.species>6 ||(uint)p.dream>=Terms.Goals.Length || p.targetPlace>=Town.Houses.Length)
                     throw new ArgumentException("住人のデータが読み込めません");
             }
         }
