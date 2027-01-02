@@ -59,6 +59,8 @@ namespace Lune
             SetAct(c,Intent.Read,2);
             if(Region==0 && scene<=Scenario.Continent)Note(Fact.Arrival,a,"レオンは旅支度のため、鐘の広場にやって来た。");
             InitialiseWorld();
+            // Succession and Chapel start with a death, even when paused at tick zero.
+            UpdatePopulation();
             ArrangeStops();
         }
 

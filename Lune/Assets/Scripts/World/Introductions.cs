@@ -98,7 +98,6 @@ namespace Lune
             Hero.nextTrip=180*Hz;
             Data.army.attacks=1;Data.army.nextCouncil=420*Hz;
             Destroy((int)Place.Weapon,Ruler);
-            UpdatePopulation();
         }
     }
 }

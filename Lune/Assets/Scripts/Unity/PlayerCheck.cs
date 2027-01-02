@@ -335,16 +335,19 @@ namespace Lune.Player
             {
                 Frame();Expect(g.Hud.Count==0 && Balance()==100,"hidden opening");
                 var pos=g.Position(g.World.Hero);
-                g.Input(3,pos.X,pos.Y,0,0);Frame();Tap("追跡");
+                g.Input(3,pos.X,pos.Y,0,0);Frame();Tap("憑依");
                 Key(32);Frame(1);
-                Expect(g.World.Now==0 && g.Following==0,"radial menu and pause");
+                Expect(g.World.Now==0 && g.Following==0 && g.World.Possessing(g.World.Hero) &&
+                    !g.World.Hero.manual,"possession follows without interrupting the errand, pause");
                 Key(32);Frame(7);
                 Expect(Balance()==100 && g.World.Data.shop.sales==0,"before payment");
                 Frame(2.45);
                 Expect(Balance()==20 && g.World.Hero.equipped && g.World.Data.shop.revenue==80,"after payment");
                 Key('s');Tap("手動セーブに保存");
                 Frame(22);Expect(g.World.Data.atTrail,"bridge crossing");
-                Expect(g.Load(Archive.Quick) && g.World.Now==189 && g.Following==0 && Balance()==20,"manual load");
+                Expect(g.Load(Archive.Quick) && g.World.Now==189 && g.Following==0 &&
+                    g.World.Possessing(g.World.Hero) && Balance()==20,"manual load");
+                Expect(g.World.Court.ceremony==null,"no ceremony after loading a normal day");
                 Frame(22);Expect(g.World.Data.atTrail && g.World.Data.shop.sales==1,"no double billing");
                 Expect(g.Save(Archive.Quick),"replace");
                 File.WriteAllText(g.Saves.PathFor(Archive.Quick),"truncated");
@@ -379,9 +382,10 @@ namespace Lune.Player
                 pos=g.Position(guard);
                 g.Input(1,pos.X,pos.Y,0,0);g.Input(2,pos.X,pos.Y,0,0);Frame();
                 Tap("21Gを負担して蘇生");
-                Expect(g.Following==14 && guard.Alive && Balance()==79 && guard.Recalls(0,MemoryKind.Rescued),"help from a neighbour");
+                Expect(g.Following==guard.id && g.World.Possessing(guard) && !guard.manual &&
+                    guard.Alive && Balance()==79 && guard.Recalls(0,MemoryKind.Rescued),"help from a neighbour");
                 Expect(g.Save(Archive.Quick) && g.Load(Archive.Quick) && g.World.PersonAt(14).Alive &&
-                    g.Following==14 && g.World.Data.controlled==0,"control and observation across save");
+                    g.Following==14 && g.World.Possessing(g.World.PersonAt(14)),"possession after revival and reload");
                 Debug.Log("LUNE_STORIES OK family tree, possession, litter hit, 21G aid, revived, follow and reopen");
                 Key('n');Tap("噴水前の三つの輪");Tap("新しく始める");
                 Frame(15.075);
@@ -518,7 +522,21 @@ namespace Lune.Player
                 Expect(g.World.King?.id==heir && g.World.King.age==18 && g.World.Court.sovereigns==2 &&
                     g.World.King.adoptiveParents.Length==2 && g.World.Data.journal.FindAll(e=>e.fact==Fact.Adoption).Count==1,
                     "adopted heir takes the crown at adulthood");
-                Debug.Log("LUNE_LEGACY OK adoption, family tree, minority, save during regency and one accession");
+                for(int i=0;i<100 && g.World.Court.ceremony?.started<0;i++)Frame(1);
+                Frame(2);
+                var ceremony=g.World.Court.ceremony;
+                long ceremonyTick=g.World.Now;
+                Expect(ceremony?.started>=0 && ceremony.guests.Count>0 && g.Save(Archive.Quick,true) &&
+                    g.Load(Archive.Quick),"save and load during the coronation");
+                var resumed=g.World.Court.ceremony;
+                Expect(g.World.Now==ceremonyTick && resumed?.monarch==heir && resumed.started==ceremony.started &&
+                    resumed.summoned==ceremony.summoned && resumed.guests.Count==ceremony.guests.Count,"same coronation");
+                for(int i=0;i<ceremony.guests.Count;i++)
+                    Expect(resumed.guests[i]==ceremony.guests[i],"same guest in each seat");
+                Frame(Coronation.Duration);
+                Expect(g.World.Court.ceremony==null && g.World.Data.journal.FindAll(e=>e.fact==Fact.Coronation).Count==1,
+                    "end the restored celebration exactly once");
+                Debug.Log("LUNE_LEGACY OK adoption, family tree, minority, regency, one accession and mid-ceremony reload");
                 int both=0,quiet=0;
                 foreach(Scenario story in Enum.GetValues(typeof(Scenario)))
                 {

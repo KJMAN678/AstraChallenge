@@ -133,6 +133,17 @@ static partial class Program
             Check(w.AutoAttack(false)==on && w.AutoAttack(true)==on && !w.TrucePending,"scenario policy "+story);
             Check(w.Data.scene==story && w.Now==0 && w.IsRealm && w.Court.founded && w.King!=null && w.Captain!=null,
                 "living royal court in "+story);
+            Check(w.Towns.All(t=>t.Living.SequenceEqual(t.Data.people.Where(p=>p.Alive))) &&
+                w.Population==w.Towns.Sum(t=>t.Data.people.Count(p=>p.Alive)),"living population before the first tick in "+story);
+            if(story==Scenario.Succession || story==Scenario.Chapel)
+            {
+                int fallen=story==Scenario.Succession?w.Data.army.predecessor:14;
+                Check(w.Count==75 && w.Population==74 && w.PersonAt(fallen)?.act==Intent.Dead,
+                    "opening death stays in the register in "+story);
+                var restored=Clone(w);
+                Check(restored.Now==0 && restored.Population==74 && restored.PersonAt(fallen)?.act==Intent.Dead,
+                    "opening population survives reload in "+story);
+            }
             bool crown=story==Scenario.Succession
                 ?w.Ruler==null && w.Data.army.predecessor>=0 && w.Candidates().Count>=2:w.Ruler!=null;
             Check(w.Towns.Count(t=>t.Court.founded)==1 && crown
@@ -164,6 +175,11 @@ static partial class Program
             Check(Visible("Amber dragon") && g.Camera.height<5,"mother at the nest in "+story);
             Key('t');Check(g.Hud.Exists(x=>x.text=="相棒の世話"),"keeper "+story);Key((char)27);
             Check(g.World==w && w.Now==0,"unchanged story and time after visiting both courts");
+            if(story==Scenario.Succession || story==Scenario.Chapel)
+            {
+                w.Step();
+                Check(w.Now==1 && w.Living.Count==74 && w.Population==74,"stable population after the first tick in "+story);
+            }
             if(w.Towns.Count>1)
             {
                 Key('5');g.Frame(.25,width,height);

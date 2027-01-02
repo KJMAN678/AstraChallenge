@@ -69,8 +69,21 @@ namespace Lune.Play
         }
         static Snapshot ReadFrom(Stream input)
         {
+            // JsonUtility writes a null inline Coronation as a default object.
+            // Only undo that exact placeholder. Validate real ceremonies as usual.
+            void RestoreAbsence(State state)
+            {
+                var c=state?.court?.ceremony;
+                if(c!=null && c.monarch==-1 && c.summoned==-1 && c.started==-1 && c.guests?.Count==0)
+                    state.court.ceremony=null;
+            }
             using(var text=new StreamReader(input,Encoding.UTF8))
-                return UnityEngine.JsonUtility.FromJson<Snapshot>(text.ReadToEnd());
+            {
+                var snapshot=UnityEngine.JsonUtility.FromJson<Snapshot>(text.ReadToEnd());
+                RestoreAbsence(snapshot?.town);
+                if(snapshot?.others!=null)foreach(var other in snapshot.others)RestoreAbsence(other);
+                return snapshot;
+            }
         }
 #else
         static readonly JsonSerializerOptions Options=new JsonSerializerOptions{
